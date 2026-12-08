@@ -208,6 +208,33 @@ The exact configuration format depends on the client. npm publication of the MCP
 - Model replacement and deletion require careful review; destructive operations should be explicitly approved by the user.
 - MCP annotations are advisory metadata, not an authorization boundary. Platform access controls and tool-side safeguards remain necessary.
 
+## Harbormaster Enterprise
+
+Harbormaster Enterprise extends the capabilities of the MCP server with a comprehensive engineering platform designed for enterprises, systems integrators, and software delivery organizations.
+
+### Enterprise Capabilities
+
+- **Engineering Blueprint Authoring** — Capture proprietary engineering knowledge, architectural patterns, technology standards, and implementation practices as reusable blueprints.
+- **Private Blueprint Libraries** — Maintain organization-specific engineering blueprints that enforce internal architecture and technology standards.
+- **Enterprise Domain Model Libraries** — Capture, manage, and reuse business domain knowledge across applications, projects, and lines of business.
+- **Architecture Governance** — Establish consistent engineering standards and enforce architectural decisions through automated system generation and verification.
+- **Automated Verification and Certification** — Validate generated systems through static analysis, security scanning, compilation, testing, runtime verification, and delivery verification.
+- **Application Modernization** — Accelerate legacy application modernization and technology migration through reusable engineering blueprints.
+- **Engineering Accelerators** — Combine industry domain models with engineering blueprints to accelerate software delivery.
+- **Architecture Intelligence** — Gain visibility into engineering assets, architectural decisions, technology adoption, and engineering economics.
+- **Automated Software Delivery** — Streamline application packaging, containerization, source code publication, and infrastructure provisioning.
+- **AI-Driven Engineering** — Equip AI assistants with reusable, organization-approved engineering knowledge rather than relying exclusively on developer-authored prompts and context.
+
+### From AI-Assisted Coding to Architecture-Driven Engineering
+
+Harbormaster Enterprise enables organizations to establish a reusable engineering substrate through which developers and AI assistants can consistently materialize software systems according to enterprise-defined architectural intent.
+
+Capture engineering knowledge once. Apply it repeatedly. Verify the outcomes.
+
+### Learn More
+
+Visit [Harbormaster](https://harbormaster.net) to explore enterprise capabilities, engineering automation, partnership opportunities, and enterprise adoption programs.
+
 ## Support
 
 Visit [harbormaster.net](https://harbormaster.net) for product information. For repository-specific questions or defects, use GitHub Issues if enabled. Include the server version, client version and sanitized diagnostic information; never include credentials.
