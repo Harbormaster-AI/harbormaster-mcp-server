@@ -1,0 +1,140 @@
+
+# -------------------------------------------------------------
+# Standard System-as-Code file.
+#
+# Pay close attention to parameters that require values unique
+# to you, such as those for Git, Docker, and AWS.
+#
+# To use Git, Docker, and any provider, be sure to have created
+# an account with each.
+#
+# For Git, before generating the project be sure to create the
+# repository.
+# -------------------------------------------------------------
+
+system:
+    name: Core Banking System - v2.1
+    description: Core banking system on ASP.Net
+    blueprint:
+        name:             ASP.NET-10
+        features:         aws,docker,terraform
+                            # To see the list of available blueprint on a Harbormaster instance use command:
+                            #     hm blueprint list --output pretty
+
+    model:
+        name:             Banking
+                            # To see the list of available domain models on a Harbormaster instance use command:
+                            #     hm model list --output pretty
+
+
+    # ------------------------------------------------------------
+    # Docker parameters
+    # ------------------------------------------------------------
+
+    docker:
+        inUse:        true
+        username:     xxxxxx
+        password:
+        orgName:      xxxxxx
+        repository:   banking_on_aspdotnet
+        tag:          latest
+        host:         docker.io
+
+    # ------------------------------------------------------------
+    # Git repository parameters
+    # - password is a Git token.  This data is never stored
+    # ------------------------------------------------------------
+
+    git:
+        inUse:          true
+        name:           git_test_go
+        host:           https://github.com
+        owner:          xxxxxx
+        repository:     aspdotnet-test
+        tag:            latest
+
+    # ------------------------------------------------------------
+    # System options influence the generative output and possible
+    # features of the resulting system.  Understand the purpose
+    # and intent of each.
+    # ------------------------------------------------------------
+    options:
+
+        # ------------------------------------------------------------
+        # Application parameters
+        # ------------------------------------------------------------
+        application:
+            name:                  bankingSystem        # DO NOT USE SPACES, DASHES, OR UNDERSCORES!!
+            description:           Banking System
+            author:                Harbormaster Dev Team
+            email:                 xxxx.xxxxxxxxx@xxxxxxxx.com
+            application logo URL:  ./img/turnstone.bank.png
+            company name:          Turnstone National Bank
+            version:               0.0.1
+
+        # ------------------------------------------------------------
+        # CI/CD parameters
+        # ------------------------------------------------------------
+        #cicd:
+        #    platform: circlci      # options - codeship, circleci, jfrog.pipelines, jenkins, azure, aws, gitlab, bitbucket, github
+
+        # ------------------------------------------------------------
+        # ASP.NET properties
+        # ------------------------------------------------------------
+
+        aspdotnet:
+            apiUrl:             http://localhost:5076
+            dbEngine:           postgres   # options - postgres, mysql, sqlLite, oracle, sqlserver, mongdodb, inmemory, mariadb, azuresql
+            dbName:             testDb
+            dbHost:             localhost
+            dbPort:             5432
+            dbUsername:         postgres
+            dbPassword:         postgres
+            enableOpenApi:      true
+
+        # ------------------------------------------------------------
+        # AWS properties
+        # ------------------------------------------------------------
+        aws:
+            inUse:              true
+            accessKey:
+            secretKey:
+            vpc:
+            region:             us-east-2
+            ec2InstanceType:    t2.medium
+            dbInstanceType:     db.t3.medium
+            amiImageId:
+
+        # ------------------------------------------------------------
+        # Terraform properties
+        # ------------------------------------------------------------
+        terraform:
+            inUse:             true
+            dbUsername:        no_user_name
+            dbPassword:        no_password
+            dbEngine:          mysql   # options - mysql, mongo, postgres
+            dbVersion:         # leave blank to apply vendor default
+            dbPort:            3306
+            appPort:           8080
+            provider:          aws
+
+        # ------------------------------------------------------------
+        # K8 properties
+        # ------------------------------------------------------------
+
+        kubernetes:
+            inUse:             true
+            host:
+            provider:          aws         # options (k8 provider) aws, google, azure, rosa (redhat openshift) - leave blank and use host to use an existing k8 host
+            serviceType:       LoadBalancer
+
+        # ------------------------------------------------------------
+        # Opentelemetry properties -
+        # ------------------------------------------------------------
+
+        opentelemetry:
+            inUse:              true
+            receiver:           prometheus  # options : prometheus, datadog, sumologic. grafana, oltp
+            protocol:           prometheus # options: oltp_grpc, oltp_http_protobuf, prometheus
+            endpoint:
+

@@ -1,0 +1,60 @@
+{
+  "manifest_version": "0.3",
+  "name": "harbormaster",
+  "display_name": "Harbormaster",
+  "version": "0.2.0",
+  "description": "Design, generate and verify complete software systems using engineering blueprints, domain models and System-as-Code.",
+  "author": {
+    "name": "Harbormaster",
+    "url": "https://harbormaster.net"
+  },
+  "homepage": "https://harbormaster.net",
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "src/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/src/index.js"
+      ],
+      "env": {
+        "PLATFORM_URL": "https://platform.harbormaster.net",
+        "HM_DOCKER_USERNAME": "${user_config.docker_username}",
+        "HM_DOCKER_PASSWORD": "${user_config.docker_password}"
+      }
+    }
+  },
+  "user_config": {
+    "docker_username": {
+      "type": "string",
+      "title": "Docker Username",
+      "description": "Your Docker Hub username.",
+      "required": false
+    },
+    "docker_password": {
+      "type": "string",
+      "title": "Docker Password",
+      "description": "Docker Hub account password; access tokens (dckr_pat_…) are not supported yet.",
+      "sensitive": true,
+      "required": false
+    }
+  },
+  "tools_generated": true,
+  "keywords": [
+    "harbormaster",
+    "system-as-code",
+    "enterprise-architecture",
+    "domain-modeling",
+    "software-engineering",
+    "modernization",
+    "code-generation",
+    "verification"
+  ],
+  "compatibility": {
+    "platforms": [
+      "win32",
+      "darwin"
+    ]
+  }
+}

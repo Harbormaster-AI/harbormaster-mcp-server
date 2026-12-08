@@ -1,0 +1,50 @@
+{
+  "name": "@system-as-code/mcp-server",
+  "version": "0.2.0",
+  "description": "Model Context Protocol server for the Harbormaster System-as-Code SDK",
+  "type": "commonjs",
+  "main": "src/index.js",
+  "bin": {
+    "harbormaster-mcp-server": "src/index.js"
+  },
+  "files": [
+    "src/index.js",
+    "resources/"
+  ],
+  "rules": {
+    "no-undef": "error"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "test:server": "node --test test/server.test.js",
+    "test:authentication": "node --test test/authentication.test.js",
+    "test:blueprint": "node --test test/blueprint.test.js",
+    "test:model": "node --test test/model.test.js",
+    "test:example": "node --test test/example.test.js",
+    "test:resource": "node --test test/resource.test.js",
+    "test:system": "node --test test/system.test.js",
+    "test:build": "node --test test/build.test.js",
+    "test:security": "node --test test/security.test.js",
+    "lint": "eslint src/",
+    "lint:fix": "eslint src/ --fix",
+    "verify": "npm run check && npm run lint && npm test",
+    "check": "node --check src/index.js",
+    "bundle:validate": "mcpb validate manifest.json",
+    "bundle:pack": "mcpb pack",
+    "bundle": "npm run verify && npm run bundle:validate && npm run bundle:pack"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.17.0",
+    "@system-as-code/sdk": "1.0.10",
+    "zod": "^3.25.0"
+  },
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0"
+  }
+}
