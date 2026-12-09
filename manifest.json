@@ -20,25 +20,7 @@
       ],
       "env": {
         "PLATFORM_URL": "https://platform.harbormaster.net",
-        "HM_DOCKER_USERNAME": "${user_config.docker_username}",
-        "HM_DOCKER_PASSWORD": "${user_config.docker_password}",
-        "HM_GITHUB_ORGNAME":  "${user_config.github_orgname}",
       }
-    }
-  },
-  "user_config": {
-    "docker_username": {
-      "type": "string",
-      "title": "Docker Username",
-      "description": "Your Docker Hub username.",
-      "required": false
-    },
-    "docker_password": {
-      "type": "string",
-      "title": "Docker Password",
-      "description": "Docker Hub account password; access tokens (dckr_pat_…) are not supported yet.",
-      "sensitive": true,
-      "required": false
     }
   },
   "tools_generated": true,

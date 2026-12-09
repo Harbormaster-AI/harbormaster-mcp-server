@@ -1071,6 +1071,9 @@ server.tool(
     'corresponding to the selected blueprint. ' +
     'Consult the example system-as-code YAML file that matches the name of the blueprint for supported configuration options. ' +
     'Adapt the example to satisfy the user requirements. ' +
+    'If system as code file does not have a docker repository assigned, ask the user for it and assign it as an input arg',
+    'If system as code file does not have a docker orgName assigned, ask the user for it and assign it as an input arg',
+    'If system as code file does not have a git hub repository assigned, ask the user for it and assign it as an input arg',
     "Generation starts an asynchronous certification; after calling this, monitor certificationId with check_system_certification until Publish passes or a stage fails." +
     'Do not invent unsupported YAML properties or configuration options.',
     {
@@ -1085,6 +1088,8 @@ server.tool(
         blueprint_name: z.string().optional(),
         model_name: z.string().optional(),
         git_repository: z.string().optional(),
+        docker_org_name: z.string().optional(),
+        docker_repository: z.string().optional(),
     },
     {
         title: 'Generate Software System',
