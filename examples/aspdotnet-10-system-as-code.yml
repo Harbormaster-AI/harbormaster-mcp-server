@@ -33,9 +33,7 @@ system:
 
     docker:
         inUse:        true
-        username:     xxxxxx
-        password:
-        orgName:      xxxxxx
+        orgName:
         repository:   banking_on_aspdotnet
         tag:          latest
         host:         docker.io
@@ -47,9 +45,7 @@ system:
 
     git:
         inUse:          true
-        name:           git_test_go
         host:           https://github.com
-        owner:          xxxxxx
         repository:     aspdotnet-test
         tag:            latest
 

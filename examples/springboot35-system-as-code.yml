@@ -29,7 +29,7 @@ system:
 
     docker:
         inUse:        true
-        orgName:
+        orgName:      NEED_THE_ORG_NAME
         repository:   banking-on-spring-boot-3-5
         tag:          latest
         host:         docker.io
@@ -41,11 +41,8 @@ system:
 
     git:
         inUse:          true
-        name:           git_test_spring-boot
         host:           https://github.com
-        owner:          xxxxx
         repository:     aws-deploy-test
-        password:
         tag:            latest
 
 

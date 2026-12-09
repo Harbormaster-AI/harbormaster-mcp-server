@@ -21,7 +21,8 @@
       "env": {
         "PLATFORM_URL": "https://platform.harbormaster.net",
         "HM_DOCKER_USERNAME": "${user_config.docker_username}",
-        "HM_DOCKER_PASSWORD": "${user_config.docker_password}"
+        "HM_DOCKER_PASSWORD": "${user_config.docker_password}",
+        "HM_GITHUB_ORGNAME":  "${user_config.github_orgname}",
       }
     }
   },
