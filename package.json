@@ -1,21 +1,39 @@
 {
   "name": "@system-as-code/mcp-server",
   "version": "0.2.0",
-  "description": "Model Context Protocol server for the Harbormaster System-as-Code SDK",
+  "description": "Empower AI to design, generate, verify and deliver complete software systems using Harbormaster engineering blueprints, domain models and System-as-Code.",
+  "author": "Harbormaster",
+  "homepage": "https://www.harbormaster.net",
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "harbormaster",
+    "system-as-code",
+    "github-copilot",
+    "claude",
+    "ai-engineering",
+    "software-engineering",
+    "enterprise-architecture",
+    "domain-modeling",
+    "code-generation",
+    "modernization",
+    "software-verification"
+  ],
   "type": "commonjs",
   "main": "src/index.js",
   "bin": {
     "harbormaster-mcp-server": "src/index.js"
   },
   "files": [
-    "src/index.js",
+    "src/",
     "resources/"
   ],
-  "rules": {
-    "no-undef": "error"
-  },
   "engines": {
     "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "test": "node --test test/*.test.js",
@@ -30,19 +48,20 @@
     "test:security": "node --test test/security.test.js",
     "lint": "eslint src/",
     "lint:fix": "eslint src/ --fix",
-    "verify": "npm run check && npm run lint && npm test",
     "check": "node --check src/index.js",
+    "verify": "npm run check && npm run lint && npm test",
     "bundle:validate": "mcpb validate manifest.json",
     "bundle:pack": "mcpb pack",
-    "bundle": "npm run verify && npm run bundle:validate && npm run bundle:pack"
+    "bundle": "npm run verify && npm run bundle:validate && npm run bundle:pack",
+    "prepublishOnly": "npm run verify"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.17.0",
     "@system-as-code/sdk": "1.0.10",
     "zod": "^3.25.0"
   },
-  "license": "UNLICENSED",
   "devDependencies": {
+    "@anthropic-ai/mcpb": "^2.1.2",
     "@eslint/js": "^10.0.1",
     "eslint": "^10.16.0",
     "globals": "^17.15.0"

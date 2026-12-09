@@ -1085,13 +1085,6 @@ server.tool(
         blueprint_name: z.string().optional(),
         model_name: z.string().optional(),
         git_repository: z.string().optional(),
-        git_token: z.string().optional().describe(
-            'Git provider token. Treat as a secret; do not expose it in output.'
-        ),
-        docker_repository: z.string().optional(),
-        docker_password: z.string().optional().describe(
-            'Docker registry credential. Treat as a secret; do not expose it in output.'
-        )
     },
     {
         title: 'Generate Software System',
@@ -1209,7 +1202,15 @@ server.tool(
 
 server.tool(
     'check_system_certification',
-    'Check a system certification by certification ID.',
+    'Check a system certification by certification ID. ' +
+    'Exclude verification stages with a status of NOT_APPLICABLE ' +
+    'from all score and progress calculations. ' +
+    'Do not interpret NOT_APPLICABLE as a failure, pending stage, ' +
+    'or incomplete verification. ' +
+    'Report these stages as intentionally excluded from the ' +
+    'verification scope. ' +
+    'Distinguish software verification results from delivery ' +
+    'verification results when reporting the certification outcome.',
     {
         cert_id: z.string().min(1)
     },

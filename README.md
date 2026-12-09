@@ -44,7 +44,7 @@ Use `list_blueprints` to discover the current catalog and `get_blueprint_profile
 
 The Harbormaster MCP server is distributed as a self-contained MCP Bundle (`.mcpb`). No separate npm installation is required for this distribution.
 
-1. Obtain `harbormaster-mcp-server.mcpb` from the project’s GitHub Releases when published, or from the Harbormaster website when available.
+1. Obtain `harbormaster-mcp-server.mcpb` listed above.
 2. Open the bundle with Claude Desktop and approve installation. Alternatively, use the desktop extension installation controls in Claude Desktop settings.
 3. Configure optional Docker Hub credentials if needed for container delivery.
 4. Start a conversation with Claude and ask to log in to Harbormaster.
