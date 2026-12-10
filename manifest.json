@@ -19,7 +19,7 @@
         "${__dirname}/src/index.js"
       ],
       "env": {
-        "PLATFORM_URL": "https://platform.harbormaster.net",
+        "PLATFORM_URL": "https://platform.harbormaster.net"
       }
     }
   },
