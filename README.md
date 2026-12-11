@@ -151,9 +151,6 @@ A generated system is not necessarily a successfully verified or delivered syste
 | Environment variable | Purpose |
 | --- | --- |
 | `PLATFORM_URL` | Platform endpoint; use `https://platform.harbormaster.net` for production. |
-| `HM_MCP_WORKSPACE` | Optional local workspace override. Defaults to `.harbormaster-mcp` under the user's home directory. |
-| `HM_DOCKER_USERNAME` | Optional Docker Hub username. |
-| `HM_DOCKER_PASSWORD` | Optional Docker Hub access token. |
 
 The server creates workspace directories for inputs and downloads. Some tools read user-selected local files, save YAML files locally, or transmit model and system definitions to the Harbormaster platform.
 

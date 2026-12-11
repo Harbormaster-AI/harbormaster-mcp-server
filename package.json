@@ -58,7 +58,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.17.0",
-    "@system-as-code/sdk": "1.0.20",
+    "@system-as-code/sdk": "1.0.23",
     "zod": "^3.25.0"
   },
   "devDependencies": {
