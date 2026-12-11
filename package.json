@@ -1,10 +1,11 @@
 {
   "name": "@system-as-code/mcp-server",
-  "version": "0.2.2",
+  "version": "0.2.4",
   "description": "Empower AI to design, generate, verify and deliver complete software systems using Harbormaster engineering blueprints, domain models and System-as-Code.",
   "author": "Harbormaster",
   "homepage": "https://www.harbormaster.net",
   "license": "MIT",
+  "mcpName": "net.harbormaster/harbormaster",
   "keywords": [
     "mcp",
     "model-context-protocol",
@@ -57,7 +58,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.17.0",
-    "@system-as-code/sdk": "1.0.16",
+    "@system-as-code/sdk": "1.0.20",
     "zod": "^3.25.0"
   },
   "devDependencies": {
