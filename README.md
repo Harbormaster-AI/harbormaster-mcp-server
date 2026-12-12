@@ -239,3 +239,13 @@ Visit [harbormaster.net](https://harbormaster.net) for product information. For 
 ---
 
 **Harbormaster — System-as-Code engineering automation.**
+
+## Engineering Community & Support
+
+Join the [Harbormaster Engineering Community](https://github.com/Harbormaster-AI/community/discussions)
+to receive technical assistance, share engineering experiences,
+request new capabilities and contribute reusable engineering knowledge.
+
+- [Ask the Community](https://github.com/Harbormaster-AI/community/discussions)
+- [Report a Defect or Request a Capability](https://github.com/Harbormaster-AI/community/issues/new/choose)
+- [Documentation](https://www.harbormaster.net)

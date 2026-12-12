@@ -1,7 +1,7 @@
 {
   "name": "@system-as-code/mcp-server",
   "version": "0.2.6",
-  "description": "Empower AI to design, generate, verify and deliver complete software systems using Harbormaster engineering blueprints, domain models and System-as-Code.",
+  "description": "Empower AI to design, generate, verify and deliver complete software systems using Harbormaster engineering blueprints, domain models and System-as-Code.  mcprush.com-64c0d4e7fe2a317807642df1",
   "author": "Harbormaster",
   "homepage": "https://www.harbormaster.net",
   "license": "MIT",

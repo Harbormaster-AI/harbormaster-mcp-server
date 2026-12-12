@@ -7,6 +7,13 @@ const os = require('node:os');
 const { McpServer } = require('@modelcontextprotocol/sdk/server/mcp.js');
 const { StdioServerTransport } = require('@modelcontextprotocol/sdk/server/stdio.js');
 const { z } = require('zod');
+const packageInfo = require('../package.json');
+
+const server = new McpServer({
+    name: 'harbormaster-mcp-server',
+    version: packageInfo.version
+});
+
 
 const TOOL_ANNOTATIONS = Object.freeze({
     READ: Object.freeze({
@@ -84,10 +91,11 @@ console.error('[HM] Profile:', process.env.HARBORMASTER_PROFILE || 'default');
 console.error('[HM] Platform URL:', process.env.PLATFORM_URL);
 console.error('[HM] SDK endpoint:', hm.endpoint());
 
-const server = new McpServer({
-    name: 'harbormaster-mcp-server',
-    version: '0.2.0'
-});
+const MCP_VERSION = require('../package.json').version;
+const SDK_VERSION = require('@system-as-code/sdk/package.json').version;
+
+console.error("[HM] MCP version:", MCP_VERSION);
+console.error("[HM] SDK version:", SDK_VERSION);
 
 const WORKSPACE = path.resolve(
     process.env.HM_MCP_WORKSPACE ||
@@ -352,6 +360,57 @@ server.tool(
     }
 );
 
+// -----------------------------------------------------------------------------
+// support information
+// -----------------------------------------------------------------------------
+
+server.registerTool(
+    "get_support_information",
+    {
+        title: "Harbormaster Support Information",
+
+        description:
+            "Provides information about the Harbormaster Engineering " +
+            "Community, documentation, technical support and installed " +
+            "software versions. Use this tool when a user needs assistance, " +
+            "encounters an engineering or verification issue, wants to " +
+            "request a feature or blueprint, share engineering experiences, " +
+            "or contribute reusable engineering knowledge. " +
+            "Authentication is not required.",
+
+        inputSchema: {},
+
+        annotations: {
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: false
+        }
+    },
+    async () => {
+
+        const supportInformation = {
+            community: {
+                url: "https://github.com/Harbormaster-AI/community/discussions",
+                description:
+                    "Ask questions, share experiences and participate " +
+                    "in the Harbormaster Engineering Community."
+            },
+            documentation: {
+                url: "https://www.harbormaster.net"
+            },
+            support: {
+                email: "support@harbormaster.net"
+            },
+            diagnostics: {
+                mcpVersion: MCP_VERSION,
+                sdkVersion: SDK_VERSION
+            }
+        };
+
+        return sdkResult(supportInformation);
+    }
+);
 // -----------------------------------------------------------------------------
 // Logout
 // -----------------------------------------------------------------------------
