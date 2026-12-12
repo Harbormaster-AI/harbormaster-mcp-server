@@ -1,6 +1,6 @@
 {
   "name": "@system-as-code/mcp-server",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "description": "Empower AI to design, generate, verify and deliver complete software systems using Harbormaster engineering blueprints, domain models and System-as-Code.  mcprush.com-64c0d4e7fe2a317807642df1",
   "author": "Harbormaster",
   "homepage": "https://www.harbormaster.net",
@@ -58,7 +58,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.17.0",
-    "@system-as-code/sdk": "1.0.26",
+    "@system-as-code/sdk": "1.0.27",
     "zod": "4.6.7"
   },
   "devDependencies": {
