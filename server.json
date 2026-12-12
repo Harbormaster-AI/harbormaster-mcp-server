@@ -5,16 +5,16 @@
   "description": "Empowers AI to engineer and verify complete systems using reusable engineering knowledge.",
   "websiteUrl": "https://www.harbormaster.net",
   "repository": {
-    "url": "https://github.com/Harbormaster-AI/mcp-server",
+    "url": "https://github.com/Harbormaster-AI/harbormaster-mcp-server",
     "source": "github"
   },
-  "version": "0.2.4",
+  "version": "0.2.6",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@system-as-code/mcp-server",
-      "version": "0.2.4",
+      "version": "0.2.6",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
