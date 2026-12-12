@@ -249,3 +249,10 @@ request new capabilities and contribute reusable engineering knowledge.
 - [Ask the Community](https://github.com/Harbormaster-AI/community/discussions)
 - [Report a Defect or Request a Capability](https://github.com/Harbormaster-AI/community/issues/new/choose)
 - [Documentation](https://www.harbormaster.net)
+
+
+=======================================
+
+[![Harbormaster MCP Server MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/Harbormaster-AI/harbormaster-mcp-server/badges/card.svg)](https://glama.ai/mcp/servers/Harbormaster-AI/harbormaster-mcp-server)
+
+[![Harbormaster MCP Server MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/Harbormaster-AI/harbormaster-mcp-server/badges/score.svg)](https://glama.ai/mcp/servers/Harbormaster-AI/harbormaster-mcp-server)
