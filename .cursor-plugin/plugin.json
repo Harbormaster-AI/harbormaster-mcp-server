@@ -1,0 +1,30 @@
+{
+  "name": "harbormaster",
+  "displayName": "Harbormaster",
+  "version": "1.0.0",
+  "description": "Empowers AI to engineer and verify complete systems using reusable engineering knowledge.",
+  "author": {
+    "name": "Harbormaster",
+    "email": "dev@harbormaster.net"
+  },
+  "publisher": "Harbormaster",
+  "license": "MIT",
+  "logo": "assets/logo.png",
+  "homepage": "https://www.harbormaster.net",
+  "repository": "https://github.com/Harbormaster-AI/harbormaster-mcp-server",
+  "category": "Developer Tools",
+  "keywords": [
+    "system-as-code",
+    "software-engineering",
+    "software-architecture",
+    "domain-modeling",
+    "model-driven-architecture",
+    "engineering-blueprints",
+    "code-generation",
+    "verification",
+    "enterprise-architecture",
+    "modernization",
+    "mcp"
+  ],
+  "mcpServers": "mcp.json"
+}

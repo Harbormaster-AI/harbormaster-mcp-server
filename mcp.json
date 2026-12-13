@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "harbormaster": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@system-as-code/mcp-server@latest"
+      ],
+      "env": {
+        "PLATFORM_URL": "https://platform.harbormaster.net"
+      }
+    }
+  }
+}

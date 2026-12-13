@@ -1,0 +1,17 @@
+{
+  "name": "harbormaster",
+  "owner": {
+    "name": "Harbormaster",
+    "email": "dev@harbormaster.net"
+  },
+  "metadata": {
+    "description": "Harbormaster System-as-Code engineering tools."
+  },
+  "plugins": [
+    {
+      "name": "harbormaster",
+      "source": "./",
+      "description": "Empowers AI to engineer and verify complete systems using reusable engineering knowledge."
+    }
+  ]
+}
