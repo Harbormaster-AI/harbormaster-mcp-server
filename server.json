@@ -8,13 +8,13 @@
     "url": "https://github.com/Harbormaster-AI/harbormaster-mcp-server",
     "source": "github"
   },
-  "version": "0.2.8",
+  "version": "0.2.10",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@system-as-code/mcp-server",
-      "version": "0.2.8",
+      "version": "0.2.10",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"

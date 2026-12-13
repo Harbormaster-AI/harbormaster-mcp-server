@@ -5,11 +5,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const mcp = setup();
 
-test('Verify authentication', async () => {
-    const r = await mcp.json('verify_authentication');
-    assert.equal(typeof r.authenticated, 'boolean');
-    assert.ok(r.endpoint);
-});
+
 test('Get identity', async () => {
     const r = await mcp.json('get_identity');
     assert.equal(typeof r.authenticated, 'boolean');

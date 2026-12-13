@@ -47,23 +47,6 @@ const TOOL_ANNOTATIONS = Object.freeze({
         openWorldHint: true
     }),
 });
-const enterpriseBlueprintGuidance =
-    "This capability is available in Harbormaster Enterprise installations. " +
-    "Community installations provide access to Harbormaster's published " +
-    "engineering blueprints, while Enterprise installations enable organizations " +
-    "and subject matter experts to capture, validate, publish and reuse " +
-    "their own engineering knowledge. " +
-    "If this operation is rejected because the connected installation is " +
-    "Community, explain the edition restriction and educate the user about " +
-    "the opportunity to transform existing reference architectures, sample " +
-    "applications, framework expertise and engineering best practices into " +
-    "reusable engineering blueprints. " +
-    "Encourage interested users to explore blueprint authoring and contribution " +
-    "opportunities at https://www.harbormaster.net. " +
-    "Keep the explanation educational, relevant to the user's engineering " +
-    "interests, and free of sales pressure. " +
-    "Do not attempt to reauthenticate or retry an operation when the " +
-    "restriction is known to be edition-related.";
 
 let pendingAuthentication = null;
 let hm;
@@ -107,6 +90,19 @@ const DOWNLOAD_DIR = path.join(WORKSPACE, 'downloads');
 
 fs.mkdirSync(INPUT_DIR, { recursive: true });
 fs.mkdirSync(DOWNLOAD_DIR, { recursive: true });
+
+function isCertificationNotFound(value) {
+    const message = value instanceof Error
+        ? value.message
+        : typeof value === 'string'
+            ? value
+            : JSON.stringify(value ?? {});
+
+    console.error('checking message ' + message);
+
+    return /\bHTTP 404\b/i.test(message) ||
+        /Failed to locate a (blueprint|system) certification/i.test(message);
+}
 
 function applyProfileFilters(profile, flags) {
     if (!profile || typeof profile !== 'object') return profile;
@@ -275,44 +271,6 @@ server.registerResource(
 // -----------------------------------------------------------------------------
 
 server.registerTool(
-    'verify_authentication',
-    {
-        title: 'Verify Authentication',
-
-        description:
-            'Verifies whether the current Harbormaster authentication ' +
-            'token is valid against the platform. Unlike checking for ' +
-            'a locally stored token, this verifies the actual session.',
-
-        inputSchema: {},
-
-        outputSchema: {
-            authenticated: z.boolean().describe(
-                'Whether the current Harbormaster session is authenticated.'
-            ),
-            endpoint: z.string().describe(
-                'URL of the connected Harbormaster platform instance.'
-            )
-        },
-
-        annotations: TOOL_ANNOTATIONS.READ
-    },
-    async () => {
-        try {
-            const authenticated = await hm.verifyAuthentication();
-
-            return sdkResult({
-                authenticated: authenticated,
-                endpoint: hm.endpoint()
-            });
-
-        } catch (error) {
-            return sdkError('verify_authentication', error);
-        }
-    }
-);
-
-server.registerTool(
     'login',
     {
         title: 'Log In to Harbormaster',
@@ -443,7 +401,7 @@ server.registerTool(
             'Authentication is not required. ' +
             'This tool provides support resources but does not submit support ' +
             'requests, contact maintainers or diagnose engineering failures. ' +
-            'Use check_system_certification or check_blueprint_certification ' +
+            'Use check_certification ' +
             'to investigate specific verification failures.',
         inputSchema: {},
 
@@ -876,65 +834,34 @@ server.registerTool(
 );
 
 server.registerTool(
-    'list_model_industries',
+    'get_model_taxonomy',
     {
-        title: 'List Domain Model Industries',
+        title: 'Get Domain Model Taxonomy',
 
         description:
-            'List available domain model industries supported by Harbormaster. ' +
-            'Use this tool to discover valid industry names before ' +
-            'filtering domain models with list_models.',
+            'Returns the available domain model industries and categories ' +
+            'supported by the connected Harbormaster instance. ' +
+            'Use this tool to discover valid industry and category names ' +
+            'before filtering domain models with list_models. ' +
+            'Returns taxonomy values only, not individual domain models.',
 
         inputSchema: {},
 
         outputSchema: {
-            result: z.array(
+            industries: z.array(
                 z.string().describe(
                     'Name of a supported domain model industry.'
                 )
             ).describe(
                 'Collection of available domain model industry names.'
-            )
-        },
+            ),
 
-        annotations: TOOL_ANNOTATIONS.READ
-    },
-    async () => {
-        try {
-            const industries = await hm.modelIndustries();
-
-            return sdkResult(industries);
-
-        } catch (error) {
-            return sdkError('list_model_industries', error);
-        }
-    }
-);
-
-server.registerTool(
-    'list_model_categories',
-    {
-        title: 'List Domain Model Categories',
-
-        description:
-            'List the domain-model categories available on the connected ' +
-            'Harbormaster instance. ' +
-            'Use the returned category values when filtering domain models ' +
-            'with list_models. ' +
-            'Use list_model_industries instead when filtering by industry. ' +
-            'Returns category names, not individual domain models. ' +
-            'New categories may be added to Harbormaster instances over time. ' +
-            'Available categories may vary between Harbormaster instances.',
-        inputSchema: {},
-
-        outputSchema: {
-            result: z.array(
+            categories: z.array(
                 z.string().describe(
-                    'Category name accepted by the category parameter ' +
-                    'of list_models.'
+                    'Name of a supported domain model category.'
                 )
             ).describe(
-                'Available category classifications for domain models.'
+                'Collection of available domain model category names.'
             )
         },
 
@@ -942,10 +869,18 @@ server.registerTool(
     },
     async () => {
         try {
-            const categories = await hm.modelCategories();
-            return sdkResult(categories);
+            const [industries, categories] = await Promise.all([
+                hm.modelIndustries(),
+                hm.modelCategories()
+            ]);
+
+            return sdkResult({
+                industries,
+                categories
+            });
+
         } catch (error) {
-            return sdkError('list_model_categories', error);
+            return sdkError('get_model_taxonomy', error);
         }
     }
 );
@@ -1451,7 +1386,7 @@ server.registerTool(
             'Upload a Harbormaster engineering blueprint using its Git repository clone URL. ' +
             'Causes the blueprint to be validated, published and launches a verification run. ' +
             'On success, returns a response containing a blueprint certification identifier. ' +
-            'Use check_blueprint_certification with the returned certification identifier ' +
+            'Use check_certification with the returned certification identifier ' +
             'to monitor blueprint verification progress and results. ' +
             'This capability is available exclusively in Harbormaster Enterprise installations ' +
             'and is not available in Community installations. ' +
@@ -1468,7 +1403,7 @@ server.registerTool(
         outputSchema: z.object({}).catchall(z.unknown()).describe(
             'Engineering blueprint upload outcome returned by Harbormaster. ' +
             'On success, contains the blueprint certification identifier ' +
-            'required by check_blueprint_certification to monitor verification.'
+            'required by check_certification to monitor verification.'
         ),
 
         annotations: TOOL_ANNOTATIONS.UPDATE
@@ -1543,55 +1478,6 @@ server.registerTool(
     }
 );
 
-server.registerTool(
-    'check_blueprint_certification',
-    {
-        title: 'Check Blueprint Certification',
-
-        description:
-            'Retrieve the verification status and certification results of ' +
-            'an engineering blueprint. Use this tool after upload_blueprint ' +
-            'to monitor verification progress and identify failed stages. ' +
-            'Check a blueprint certification by certification ID. ' +
-            'Exclude verification stages with a status of NOT_APPLICABLE ' +
-            'from all score and progress calculations. ' +
-            'Do not interpret NOT_APPLICABLE as a failure, pending stage, ' +
-            'or incomplete verification. ' +
-            'Report these stages as intentionally excluded from the ' +
-            'verification scope. ' +
-            'Distinguish software verification results from delivery ' +
-            'verification results when reporting the certification outcome.',
-
-        inputSchema: {
-            cert_id: z.string().min(1).describe(
-                'Blueprint certification identifier returned by upload_blueprint. ' +
-                'Identifies the verification run whose status and results ' +
-                'are being requested.'
-            )
-        },
-
-        outputSchema: z.object({}).catchall(z.unknown()).describe(
-            'Engineering blueprint certification results returned by ' +
-            'Harbormaster, including verification stage statuses, ' +
-            'progress, scores and diagnostic information used to ' +
-            'determine the certification outcome.'
-        ),
-
-        annotations: TOOL_ANNOTATIONS.READ
-    },
-    async ({ cert_id }) => {
-        try {
-            const certification = await hm.checkBlueprintCertification(
-                cert_id
-            );
-
-            return sdkResult(certification);
-
-        } catch (error) {
-            return sdkError('check_blueprint_certification', error);
-        }
-    }
-);
 
 /*
 server.tool(
@@ -1681,7 +1567,7 @@ server.registerTool(
             'and requested by the user. ' +
             'Generation starts an asynchronous certification. ' +
             'Use the returned certification identifier with ' +
-            'check_system_certification to monitor verification progress ' +
+            'check_certification to monitor verification progress ' +
             'until certification completes or a verification stage fails. ' +
             'Do not invent unsupported YAML properties or configuration options.',
 
@@ -1727,7 +1613,7 @@ server.registerTool(
             response: z.object({
                 certificationId: z.string().describe(
                     'Unique system certification identifier. ' +
-                    'Pass this value to check_system_certification ' +
+                    'Pass this value to check_certification ' +
                     'as the cert_id parameter to monitor verification.'
                 )
             }).catchall(z.unknown()).describe(
@@ -1788,7 +1674,7 @@ server.registerTool(
                 input_file: path.basename(target),
                 next_step:
                     `Certification ${response.certificationId} is running (about 5–10 minutes). ` +
-                    'Monitor it with check_system_certification about every 60s ' +
+                    'Monitor it with check_certification about every 60s ' +
                     'until certification completes or any applicable stage fails. ' +
                     'Report only stage changes while verification is running. ' +
                     'Summarize all six verification stages, identifying ' +
@@ -1815,7 +1701,7 @@ server.registerTool(
             'Use generate_system instead when creating a new system. ' +
             'Regeneration is asynchronous and each successful invocation initiates ' +
             'a new build. Do not repeatedly invoke while awaiting completion. ' +
-            'Use check_system_certification to monitor verification progress ' +
+            'Use check_certification to monitor verification progress ' +
             'and list_builds to inspect build history.',
 
         inputSchema: {
@@ -1932,16 +1818,19 @@ server.registerTool(
 );
 
 server.registerTool(
-    'check_system_certification',
+    'check_certification',
     {
-        title: 'Check System Certification',
+        title: 'Check Certification',
 
         description:
             'Retrieve the verification status and certification results of ' +
-            'a Harbormaster software system. Use this tool after generate_system ' +
-            'to monitor engineering progress, identify failed verification stages ' +
-            'and determine the final certification outcome. ' +
-            'Check a system certification by certification ID. ' +
+            'a Harbormaster software system or engineering blueprint. ' +
+            'Use this tool after generate_system, regenerate_system or ' +
+            'upload_blueprint to monitor verification progress, identify ' +
+            'failed verification stages and determine the final certification ' +
+            'outcome. ' +
+            'Automatically determines whether the certification identifier ' +
+            'belongs to a system or an engineering blueprint. ' +
             'Exclude verification stages with a status of NOT_APPLICABLE ' +
             'from all score and progress calculations. ' +
             'Do not interpret NOT_APPLICABLE as a failure, pending stage, ' +
@@ -1953,33 +1842,71 @@ server.registerTool(
 
         inputSchema: {
             cert_id: z.string().min(1).describe(
-                'System certification identifier returned in ' +
-                'response.certificationId by generate_system. ' +
-                'Identifies the engineering and verification run whose ' +
-                'status, progress and results are being requested.'
+                'Certification identifier returned by generate_system, ' +
+                'regenerate_system or upload_blueprint. ' +
+                'Identifies the verification run whose status, progress ' +
+                'and results are being requested.'
             )
         },
 
-        outputSchema: z.object({}).catchall(z.unknown()).describe(
-            'System certification results returned by Harbormaster, ' +
-            'including verification stage statuses, progress, scores, ' +
-            'diagnostic information and certification outcome. ' +
-            'May include generated source repository and container image ' +
-            'information when applicable to the delivery configuration.'
-        ),
+        outputSchema: {
+            certificationType: z.enum([
+                'SYSTEM',
+                'BLUEPRINT'
+            ]).describe(
+                'Identifies whether the certification belongs to a ' +
+                'software system or an engineering blueprint.'
+            ),
+
+            certification: z.object({}).catchall(z.unknown()).describe(
+                'Certification results returned by Harbormaster, ' +
+                'including verification stage statuses, progress, scores, ' +
+                'diagnostic information and certification outcome. ' +
+                'System certification results may include generated source ' +
+                'repository and container image information when applicable.'
+            )
+        },
 
         annotations: TOOL_ANNOTATIONS.READ
     },
     async ({ cert_id }) => {
         try {
-            const certification = await hm.checkSystemCertification(
-                cert_id
+            let certification;
+
+            try {
+                certification = await hm.checkSystemCertification(cert_id);
+            } catch (error) {
+                if (!isCertificationNotFound(error)) {
+                    throw error;
+                }
+            }
+
+            if (certification != null &&
+                !isCertificationNotFound(certification)) {
+
+                return sdkResult({
+                    certificationType: 'SYSTEM',
+                    certification
+                });
+            }
+
+            certification = await hm.checkBlueprintCertification(cert_id);
+
+            if (certification != null &&
+                !isCertificationNotFound(certification)) {
+
+                return sdkResult({
+                    certificationType: 'BLUEPRINT',
+                    certification
+                });
+            }
+
+            throw new Error(
+                'Failed to locate a certification using ' + cert_id
             );
 
-            return sdkResult(certification);
-
         } catch (error) {
-            return sdkError('check_system_certification', error);
+            return sdkError('check_certification', error);
         }
     }
 );

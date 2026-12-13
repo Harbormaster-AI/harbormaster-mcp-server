@@ -15,12 +15,24 @@ const invalidModelPath = path.join(
     __dirname, 'common', 'samples', 'invalid-model.yml'
 );
 
-for (const tool of ['list_models', 'list_model_industries', 'list_model_categories']) {
+for (const tool of ['list_models']) {
     test(tool, async () => {
         const r = await mcp.json(tool);
         assert.ok(Array.isArray(r) && r.length > 0);
     });
 }
+test('get_model_taxonomy', async () => {
+    const r = await mcp.json('get_model_taxonomy');
+
+    assert.ok(Array.isArray(r.industries));
+    assert.ok(r.industries.length > 0);
+
+    assert.ok(Array.isArray(r.categories));
+    assert.ok(r.categories.length > 0);
+
+    assert.ok(r.industries.every(v => typeof v === 'string'));
+    assert.ok(r.categories.every(v => typeof v === 'string'));
+});
 test('Validate valid model', async () => {
 
     const validation = await mcp.json('validate_model', {

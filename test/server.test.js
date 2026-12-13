@@ -52,11 +52,11 @@ test('Get support information', async () => {
 });
 test('Discover all 29 active tools and schemas', async () => {
     const expected = (
-        'ping verify_authentication login logout get_identity ' +
-        'list_system_as_code_examples get_system_as_code_example use_system_as_code_example list_models list_model_industries ' +
-        'list_model_categories get_model_profile upload_model download_model validate_model delete_model list_blueprints ' +
-        'get_blueprint_profile generate_system regenerate_system list_systems delete_system check_system_certification ' +
-        'list_builds upload_blueprint download_blueprint validate_blueprint check_blueprint_certification get_support_information'
+        'ping login logout get_identity ' +
+        'list_system_as_code_examples get_system_as_code_example use_system_as_code_example list_models get_model_taxonomy ' +
+        'get_model_profile upload_model download_model validate_model delete_model list_blueprints ' +
+        'get_blueprint_profile generate_system regenerate_system list_systems delete_system check_certification ' +
+        'list_builds upload_blueprint download_blueprint validate_blueprint get_support_information'
     ).split(' ');
 
     const { tools } = await mcp.client.listTools();
