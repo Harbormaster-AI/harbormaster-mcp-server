@@ -15,7 +15,3 @@ test('Get identity', async () => {
     assert.equal(typeof r.authenticated, 'boolean');
     assert.ok('identity' in r && 'endpoint' in r);
 });
-test('Check login', async () => {
-    const r = await mcp.json('check_login');
-    assert.equal(typeof r.authenticated, 'boolean');
-});

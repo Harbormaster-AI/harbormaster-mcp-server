@@ -10,8 +10,10 @@ const SDK_VERSION = require('@system-as-code/sdk/package.json').version;
 test('MCP ping', async () => {
     const r = await mcp.call('ping');
     assert.notEqual(r.isError, true);
-    assert.equal(text(r), 'PONG - MCP response received');
-});
+    assert.strictEqual(r.content[0].text, 'PONG');
+    assert.deepStrictEqual(r.structuredContent, {
+        result: 'PONG'
+    });});
 test('Server identity', () => {
     const identity = mcp.client.getServerVersion();
     assert.equal(identity.name, 'harbormaster-mcp-server');
@@ -50,7 +52,7 @@ test('Get support information', async () => {
 });
 test('Discover all 29 active tools and schemas', async () => {
     const expected = (
-        'ping verify_authentication login logout check_login get_identity ' +
+        'ping verify_authentication login logout get_identity ' +
         'list_system_as_code_examples get_system_as_code_example use_system_as_code_example list_models list_model_industries ' +
         'list_model_categories get_model_profile upload_model download_model validate_model delete_model list_blueprints ' +
         'get_blueprint_profile generate_system regenerate_system list_systems delete_system check_system_certification ' +

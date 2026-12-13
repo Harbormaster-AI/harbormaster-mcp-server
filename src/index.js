@@ -198,13 +198,22 @@ function sdkError(toolName, error) {
 }
 
 function sdkResult(value) {
+
+    const structuredContent =
+        value !== null &&
+        typeof value === 'object' &&
+        !Array.isArray(value)
+            ? value
+            : { result: value ?? null };
+
     return {
         content: [
             {
                 type: 'text',
-                text: JSON.stringify(value, null, 2)
+                text: JSON.stringify(value ?? null, null, 2)
             }
-        ]
+        ],
+        structuredContent
     };
 }
 
@@ -265,15 +274,28 @@ server.registerResource(
 // Login
 // -----------------------------------------------------------------------------
 
-server.tool(
+server.registerTool(
     'verify_authentication',
-    'Verifies whether the current Harbormaster authentication ' +
-    'token is valid against the platform. Unlike checking for ' +
-    'a locally stored token, this verifies the actual session.',
-    {},
     {
         title: 'Verify Authentication',
-        ...TOOL_ANNOTATIONS.READ
+
+        description:
+            'Verifies whether the current Harbormaster authentication ' +
+            'token is valid against the platform. Unlike checking for ' +
+            'a locally stored token, this verifies the actual session.',
+
+        inputSchema: {},
+
+        outputSchema: {
+            authenticated: z.boolean().describe(
+                'Whether the current Harbormaster session is authenticated.'
+            ),
+            endpoint: z.string().describe(
+                'URL of the connected Harbormaster platform instance.'
+            )
+        },
+
+        annotations: TOOL_ANNOTATIONS.READ
     },
     async () => {
         try {
@@ -283,26 +305,54 @@ server.tool(
                 authenticated: authenticated,
                 endpoint: hm.endpoint()
             });
+
         } catch (error) {
             return sdkError('verify_authentication', error);
         }
     }
 );
 
-server.tool(
+server.registerTool(
     'login',
-    'Initiate GitHub authentication for Harbormaster. ' +
-    'Only invoke when explicitly requested by the user. ' +
-    'Present the returned URL and user code to the user.',
-    {},
     {
         title: 'Log In to Harbormaster',
-        ...TOOL_ANNOTATIONS.CREATE
+
+        description:
+            'Initiate GitHub authentication for Harbormaster. ' +
+            'Only invoke when explicitly requested by the user. ' +
+            'Present the returned GitHub URL and user code to the user. ' +
+            'Authentication continues automatically in the background. ' +
+            'Use verify_authentication to determine whether the user ' +
+            'has successfully authenticated. ' +
+            'Do not repeatedly invoke login while authorization is pending.',
+
+        inputSchema: {},
+
+        outputSchema: {
+            authenticated: z.boolean().describe(
+                'Whether authentication has been successfully established.'
+            ),
+            status: z.literal('authorization_pending').optional().describe(
+                'Indicates that GitHub device authorization is pending.'
+            ),
+            verification_uri: z.string().optional().describe(
+                'GitHub URL where the user completes device authorization.'
+            ),
+            user_code: z.string().optional().describe(
+                'Device authorization code the user must enter on GitHub.'
+            ),
+            expires_in: z.number().optional().describe(
+                'Number of seconds before the device authorization expires.'
+            ),
+            message: z.string().describe(
+                'Authentication outcome or instructions for completing authorization.'
+            )
+        },
+
+        annotations: TOOL_ANNOTATIONS.CREATE
     },
     async () => {
-
         try {
-
             if (await hm.verifyAuthentication()) {
                 return sdkResult({
                     authenticated: true,
@@ -310,25 +360,42 @@ server.tool(
                 });
             }
 
-            if (
-                !pendingAuthentication ||
-                Date.now() >= pendingAuthentication.expiresAt
-            ) {
-                const data =
-                    await hm.initiateDeviceAuthentication();
+            if (!pendingAuthentication) {
 
-                const interval = (data.interval || 5) * 1000;
+                const data = await hm.initiateDeviceAuthentication();
 
-                pendingAuthentication = {
-                    deviceCode: data.device_code,
+                const controller = new AbortController();
+
+                const session = {
                     verificationUri: data.verification_uri,
                     userCode: data.user_code,
-                    expiresAt: Date.now() +
-                        (data.expires_in * 1000),
-                    interval,
-                    nextPollAt: Date.now() + interval,
-                    polling: false
+                    expiresAt: Date.now() + (data.expires_in * 1000),
+                    controller
                 };
+
+                pendingAuthentication = session;
+
+                // Delegate authentication polling to the SDK.
+                // Do not await completion within the MCP tool.
+                session.completion = hm.awaitDeviceAuthentication(data, {
+                    signal: controller.signal
+                }).then(() => {
+                        console.error(
+                            '[MCP] GitHub authentication completed.'
+                        );
+                    })
+                    .catch(() => {
+                        if (!controller.signal.aborted) {
+                            console.error(
+                                '[MCP] GitHub authentication unsuccessful.'
+                            );
+                        }
+                    })
+                    .finally(() => {
+                        if (pendingAuthentication === session) {
+                            pendingAuthentication = null;
+                        }
+                    });
             }
 
             return sdkResult({
@@ -338,24 +405,20 @@ server.tool(
                 pendingAuthentication.verificationUri,
                 user_code:
                 pendingAuthentication.userCode,
-                expires_in: Math.ceil(
-                    (pendingAuthentication.expiresAt -
-                        Date.now()) / 1000
+                expires_in: Math.max(
+                    0,
+                    Math.ceil(
+                        (pendingAuthentication.expiresAt - Date.now()) / 1000
+                    )
                 ),
                 message:
                     'Visit the GitHub URL and enter the user code. ' +
-                    'Once authorized, invoke check_login.'
+                    'Authentication continues automatically. ' +
+                    'Use verify_authentication to confirm authentication.'
             });
 
         } catch (error) {
-
-            return {
-                isError: true,
-                content: [{
-                    type: 'text',
-                    text: 'Unable to initiate GitHub authentication.'
-                }]
-            };
+            return sdkError('login', error);
         }
     }
 );
@@ -370,15 +433,59 @@ server.registerTool(
         title: "Harbormaster Support Information",
 
         description:
-            "Provides information about the Harbormaster Engineering " +
-            "Community, documentation, technical support and installed " +
-            "software versions. Use this tool when a user needs assistance, " +
-            "encounters an engineering or verification issue, wants to " +
-            "request a feature or blueprint, share engineering experiences, " +
-            "or contribute reusable engineering knowledge. " +
-            "Authentication is not required.",
-
+            'Retrieve Harbormaster community, documentation, technical support ' +
+            'and installed software version information. ' +
+            'Use this tool when users encounter engineering or verification issues, ' +
+            'need technical assistance, request new capabilities or blueprints, ' +
+            'or wish to contribute engineering knowledge. ' +
+            'Returns community and documentation URLs, the technical support ' +
+            'email address, and installed MCP server and SDK versions. ' +
+            'Authentication is not required. ' +
+            'This tool provides support resources but does not submit support ' +
+            'requests, contact maintainers or diagnose engineering failures. ' +
+            'Use check_system_certification or check_blueprint_certification ' +
+            'to investigate specific verification failures.',
         inputSchema: {},
+
+        outputSchema: {
+            community: z.object({
+                url: z.string().describe(
+                    "URL of the Harbormaster Engineering Community."
+                ),
+                description: z.string().describe(
+                    "Purpose of the community and available participation opportunities."
+                )
+            }).describe(
+                "Engineering community information."
+            ),
+
+            documentation: z.object({
+                url: z.string().describe(
+                    "URL of the official Harbormaster website and documentation."
+                )
+            }).describe(
+                "Official documentation resources."
+            ),
+
+            support: z.object({
+                email: z.string().describe(
+                    "Email address for Harbormaster technical support."
+                )
+            }).describe(
+                "Technical support contact information."
+            ),
+
+            diagnostics: z.object({
+                mcpVersion: z.string().describe(
+                    "Installed version of the Harbormaster MCP server."
+                ),
+                sdkVersion: z.string().describe(
+                    "Installed version of the Harbormaster SDK."
+                )
+            }).describe(
+                "Installed software versions for troubleshooting and diagnostics."
+            )
+        },
 
         annotations: {
             readOnlyHint: true,
@@ -411,27 +518,52 @@ server.registerTool(
         return sdkResult(supportInformation);
     }
 );
+
 // -----------------------------------------------------------------------------
 // Logout
 // -----------------------------------------------------------------------------
 
-server.tool(
+server.registerTool(
     'logout',
-    'Log out from Harbormaster. ' +
-    'Only invoke when explicitly requested by the user.',
-    {},
     {
         title: 'Log Out of Harbormaster',
-        ...TOOL_ANNOTATIONS.UPDATE
+
+        description:
+            'Log out from Harbormaster by clearing locally stored ' +
+            'authentication credentials. ' +
+            'Cancels any pending GitHub device authorization. ' +
+            'Does not log the user out of GitHub itself. ' +
+            'Only invoke when explicitly requested by the user. ' +
+            'Use login to establish a new authenticated session.',
+
+        inputSchema: {},
+
+        outputSchema: {
+            authenticated: z.boolean().describe(
+                'Authentication status after clearing local credentials.'
+            ),
+            message: z.string().describe(
+                'Outcome of the logout operation.'
+            )
+        },
+
+        annotations: {
+            readOnlyHint: false,
+            destructiveHint: true,
+            idempotentHint: true,
+            openWorldHint: false
+        }
     },
     async () => {
-
         try {
+            const session = pendingAuthentication;
 
-            if (pendingAuthentication?.polling) {
-                return sdkResult({
-                    message: 'Authentication check in progress. Retry logout.'
-                });
+            if (session) {
+                session.controller.abort();
+
+                // Wait for any outstanding authentication request
+                // to finish before clearing credentials.
+                await session.completion;
             }
 
             pendingAuthentication = null;
@@ -439,19 +571,12 @@ server.tool(
             await hm.logout();
 
             return sdkResult({
-                authenticated: Boolean(await hm.verifyAuthentication()),
+                authenticated: false,
                 message: 'Local authentication credentials cleared.'
             });
 
         } catch (error) {
-
-            return {
-                isError: true,
-                content: [{
-                    type: 'text',
-                    text: 'Unable to log off.'
-                }]
-            };
+            return sdkError('logout', error);
         }
     }
 );
@@ -459,41 +584,70 @@ server.tool(
 // -----------------------------------------------------------------------------
 // Example
 // -----------------------------------------------------------------------------
-server.tool(
+server.registerTool(
     'list_system_as_code_examples',
-    'Lists available Harbormaster System-as-Code examples. ' +
-    'Each example corresponds to a specific engineering blueprint. ' +
-    'Use this tool to identify the appropriate example before ' +
-    'constructing a System-as-Code definition.',
-    {},
     {
         title: 'List System-as-Code Examples',
-        ...TOOL_ANNOTATIONS.LOCAL_READ
+
+        description:
+            'List all System-as-Code example names bundled with the installed ' +
+            'Harbormaster SDK. Each example corresponds to a specific engineering ' +
+            'blueprint. Returns the complete list without pagination. ' +
+            'Authentication is not required. ' +
+            'Use get_system_as_code_example to inspect an example’s YAML content ' +
+            'or use_system_as_code_example to copy it into the local workspace.',
+
+        inputSchema: {},
+
+        outputSchema: {
+            result: z.array(
+                z.string().describe(
+                    'Example name accepted by get_system_as_code_example ' +
+                    'and use_system_as_code_example.'
+                )
+            ).describe(
+                'Available System-as-Code example names.'
+            )
+        },
+
+        annotations: TOOL_ANNOTATIONS.LOCAL_READ
     },
     async () => {
         try {
             return sdkResult(hm.getAvailableExamples());
         } catch (error) {
-            return sdkError('list_system_as_code_examples',error);
+            return sdkError('list_system_as_code_examples', error);
         }
     }
 );
 
-server.tool(
+server.registerTool(
     'get_system_as_code_example',
-    'Returns the complete YAML content of a Harbormaster ' +
-    'System-as-Code example for a specific blueprint. ' +
-    'Use list_system_as_code_examples to discover available examples. ' +
-    'Use the returned YAML as the basis for constructing a ' +
-    'System-as-Code definition that satisfies the user requirements.',
-    {
-        name: z.string().min(1).describe(
-            'Example name returned by list_system_as_code_examples.'
-        )
-    },
     {
         title: 'Get System-as-Code Example',
-        ...TOOL_ANNOTATIONS.LOCAL_READ
+
+        description:
+            'Returns the complete YAML content of a Harbormaster ' +
+            'System-as-Code example for a specific blueprint. ' +
+            'Use list_system_as_code_examples to discover available examples. ' +
+            'Use the returned YAML as the basis for constructing a ' +
+            'System-as-Code definition that satisfies the user requirements.',
+
+        inputSchema: {
+            name: z.string().min(1).describe(
+                'Example name returned by list_system_as_code_examples.'
+            )
+        },
+
+        outputSchema: {
+            yaml_content: z.string().describe(
+                'Complete System-as-Code example in YAML format, ' +
+                'including blueprint-specific configuration options ' +
+                'and supported properties.'
+            )
+        },
+
+        annotations: TOOL_ANNOTATIONS.LOCAL_READ
     },
     async ({ name }) => {
         try {
@@ -505,27 +659,52 @@ server.tool(
                         type: 'text',
                         text: content
                     }
-                ]
+                ],
+                structuredContent: {
+                    yaml_content: content
+                }
             };
         } catch (error) {
-            return sdkError('get_system_as_code_example',error);
+            return sdkError('get_system_as_code_example', error);
         }
     }
 );
-
-server.tool(
+server.registerTool(
     'use_system_as_code_example',
-    'Copies a Harbormaster System-as-Code example into the ' +
-    'MCP workspace for subsequent use or modification. ' +
-    'Returns the location of the created YAML file.',
-    {
-        name: z.string().min(1).describe(
-            'Example name returned by list_system_as_code_examples.'
-        )
-    },
     {
         title: 'Copy System-as-Code Example',
-        ...TOOL_ANNOTATIONS.LOCAL_CREATE
+
+        description:
+            'Copy a named Harbormaster System-as-Code example into the local MCP ' +
+            'workspace for subsequent modification or system generation. ' +
+            'Use list_system_as_code_examples to discover available example names. ' +
+            'Use get_system_as_code_example instead when only inspecting YAML content ' +
+            'without creating a local file. ' +
+            'Returns the example name, local YAML file path and operation message. ' +
+            'This operation creates a local file but does not generate a system ' +
+            'or modify the original example.',
+
+        inputSchema: {
+            name: z.string().min(1).describe(
+                'Example name returned by list_system_as_code_examples.'
+            )
+        },
+
+        outputSchema: {
+            name: z.string().describe(
+                'Name of the copied System-as-Code example, ' +
+                'without the YAML file extension.'
+            ),
+            filePath: z.string().describe(
+                'Path to the created YAML file within the MCP workspace. ' +
+                'Use this file for subsequent inspection or modification.'
+            ),
+            message: z.string().describe(
+                'Confirmation that the example was successfully copied.'
+            )
+        },
+
+        annotations: TOOL_ANNOTATIONS.LOCAL_CREATE
     },
     async ({ name }) => {
         try {
@@ -556,7 +735,7 @@ server.tool(
             });
 
         } catch (error) {
-            return sdkError('use_system_as_code_example',error);
+            return sdkError('use_system_as_code_example', error);
         }
     }
 );
@@ -565,13 +744,39 @@ server.tool(
 // Identity
 // -----------------------------------------------------------------------------
 
-server.tool(
+server.registerTool(
     'get_identity',
-    'Return the current Harbormaster identity and authentication state.',
-    {},
     {
         title: 'Get Current Identity',
-        ...TOOL_ANNOTATIONS.READ
+
+        description:
+            'Retrieve the authenticated Harbormaster user identity and platform ' +
+            'edition. Returns the unique GitHub login, email address, Harbormaster ' +
+            'role, connected platform edition (Community or Enterprise), ' +
+            'authentication status and platform endpoint. ' +
+            'Use this tool to identify the current user and understand their ' +
+            'operating environment. ' +
+            'Use verify_authentication instead when only checking session validity. ' +
+            'Use login when authentication needs to be established. ' +
+            'Does not initiate authentication or modify user information.',
+
+        inputSchema: {},
+
+        outputSchema: {
+            authenticated: z.boolean().describe(
+                'Whether the current Harbormaster session is authenticated.'
+            ),
+            identity: z.unknown().nullable().describe(
+                'Current authenticated user identity returned by the SDK. ' +
+                'Null when unauthenticated or identity retrieval fails.'
+            ),
+            endpoint: z.string().nullable().describe(
+                'URL of the connected Harbormaster platform instance. ' +
+                'Null when the endpoint cannot be determined.'
+            )
+        },
+
+        annotations: TOOL_ANNOTATIONS.READ
     },
     async () => {
         try {
@@ -588,6 +793,7 @@ server.tool(
             }
 
             let endpoint = null;
+
             if (typeof hm.endpoint === 'function') {
                 try {
                     endpoint = await hm.endpoint();
@@ -601,147 +807,57 @@ server.tool(
                 identity,
                 endpoint
             });
+
         } catch (error) {
             return sdkError('get_identity', error);
         }
     }
 );
 
-server.tool(
-    'check_login',
-    'Check whether the user has completed GitHub authentication. ' +
-    'Do not poll more frequently than the returned retry interval.',
-    {},
-    {
-        title: 'Check Login Status',
-        ...TOOL_ANNOTATIONS.UPDATE
-    },
-    async () => {
-
-        try {
-
-            if (await hm.verifyAuthentication()) {
-
-                pendingAuthentication = null;
-
-                return sdkResult({
-                    authenticated: true,
-                    message: 'Successfully authenticated.'
-                });
-            }
-
-            const session = pendingAuthentication;
-
-            if (!session) {
-                return sdkResult({
-                    authenticated: false,
-                    message: 'Invoke login first.'
-                });
-            }
-
-            if (Date.now() >= session.expiresAt) {
-
-                pendingAuthentication = null;
-
-                return sdkResult({
-                    authenticated: false,
-                    status: 'expired_token',
-                    message: 'Authentication expired. Invoke login again.'
-                });
-            }
-
-            if (
-                session.polling ||
-                Date.now() < session.nextPollAt
-            ) {
-                return sdkResult({
-                    authenticated: false,
-                    status: 'authorization_pending',
-                    retry_after: Math.max(
-                        1,
-                        Math.ceil(
-                            (session.nextPollAt - Date.now()) / 1000
-                        )
-                    )
-                });
-            }
-
-            session.polling = true;
-
-            let result;
-
-            try {
-                result = await hm.pollDeviceAuthentication(
-                    session.deviceCode
-                );
-            } finally {
-                session.polling = false;
-                session.nextPollAt =
-                    Date.now() + session.interval;
-            }
-
-            if (result.authenticated) {
-
-                pendingAuthentication = null;
-
-                return sdkResult({
-                    authenticated: true,
-                    message: 'Successfully authenticated.'
-                });
-            }
-
-            if (result.error === 'slow_down') {
-
-                session.interval += 5000;
-                session.nextPollAt =
-                    Date.now() + session.interval;
-
-            } else if (
-                result.error !== 'authorization_pending'
-            ) {
-
-                pendingAuthentication = null;
-
-                return sdkResult({
-                    authenticated: false,
-                    status: result.error || 'authentication_failed',
-                    message: 'Authentication unsuccessful.'
-                });
-            }
-
-            return sdkResult({
-                authenticated: false,
-                status: result.error,
-                retry_after: Math.ceil(
-                    session.interval / 1000
-                )
-            });
-
-        } catch (error) {
-
-            console.error('[MCP] check_login failed:', error);
-
-            return sdkError('check_login',error);
-        }
-    }
-);
-
-
 // -----------------------------------------------------------------------------
 // Domain models
 // -----------------------------------------------------------------------------
 
-server.tool(
+server.registerTool(
     'list_models',
-    'Discover domain models, optionally filtered by text hint, category, or industry.',
-    {
-        keyword: z.string().optional(),
-        category: z.string().optional(),
-        industry: z.string().optional()
-    },
     {
         title: 'List Domain Models',
-        ...TOOL_ANNOTATIONS.READ
+
+        description:
+            'Discover reusable domain models available through Harbormaster. ' +
+            'Use this tool to identify an appropriate domain model before ' +
+            'engineering a system. Optionally filter by keyword, category, ' +
+            'or industry. When no filters are provided, list all available ' +
+            'domain models. Use get_model_profile to inspect a selected model.',
+
+        inputSchema: {
+            keyword: z.string().optional().describe(
+                'Search keyword used to discover relevant domain models.'
+            ),
+            category: z.string().optional().describe(
+                'Domain model category. Use list_model_categories to discover ' +
+                'valid values. Defaults to all categories.'
+            ),
+            industry: z.string().optional().describe(
+                'Domain model industry. Use list_model_industries to discover ' +
+                'valid values. Defaults to all industries.'
+            )
+        },
+
+        outputSchema: {
+            result: z.array(
+                z.record(z.string(), z.unknown()).describe(
+                    'Domain model metadata returned by Harbormaster. ' +
+                    'Use the model name with get_model_profile to retrieve ' +
+                    'its detailed domain structure.'
+                )
+            ).describe(
+                'Collection of available domain models matching the ' +
+                'specified keyword, category and industry filters.'
+            )
+        },
+
+        annotations: TOOL_ANNOTATIONS.READ
     },
     async ({ keyword, category, industry }) => {
         try {
@@ -752,37 +868,77 @@ server.tool(
             );
 
             return sdkResult(models);
+
         } catch (error) {
             return sdkError('list_models', error);
         }
     }
 );
 
-server.tool(
+server.registerTool(
     'list_model_industries',
-    'List available domain-model industries.',
-    {},
     {
         title: 'List Domain Model Industries',
-        ...TOOL_ANNOTATIONS.READ
+
+        description:
+            'List available domain model industries supported by Harbormaster. ' +
+            'Use this tool to discover valid industry names before ' +
+            'filtering domain models with list_models.',
+
+        inputSchema: {},
+
+        outputSchema: {
+            result: z.array(
+                z.string().describe(
+                    'Name of a supported domain model industry.'
+                )
+            ).describe(
+                'Collection of available domain model industry names.'
+            )
+        },
+
+        annotations: TOOL_ANNOTATIONS.READ
     },
     async () => {
         try {
             const industries = await hm.modelIndustries();
+
             return sdkResult(industries);
+
         } catch (error) {
             return sdkError('list_model_industries', error);
         }
     }
 );
 
-server.tool(
+server.registerTool(
     'list_model_categories',
-    'List available domain-model categories.',
-    {},
     {
         title: 'List Domain Model Categories',
-        ...TOOL_ANNOTATIONS.READ
+
+        description:
+            'List the domain-model categories available on the connected ' +
+            'Harbormaster instance. ' +
+            'Use the returned category values when filtering domain models ' +
+            'with list_models. ' +
+            'Use list_model_industries instead when filtering by industry. ' +
+            'Returns category names, not individual domain models. ' +
+            'New categories may be added to Harbormaster instances over time. ' +
+            'Available categories may vary between Harbormaster instances.',
+        inputSchema: {},
+
+        outputSchema: {
+            result: z.array(
+                z.string().describe(
+                    'Category name accepted by the category parameter ' +
+                    'of list_models.'
+                )
+            ).describe(
+                'Available category classifications for domain models.'
+            )
+        },
+
+        annotations: TOOL_ANNOTATIONS.READ
     },
     async () => {
         try {
@@ -794,24 +950,41 @@ server.tool(
     }
 );
 
-server.tool(
+server.registerTool(
     'get_model_profile',
-    'Get a domain-model profile. Optional section flags filter the SDK result in the MCP server.',
-    {
-        name: z.string().min(1),
-        entities: z.boolean().optional().describe(
-            'Return the entities section when the SDK profile includes it.'
-        ),
-        enums: z.boolean().optional().describe(
-            'Return the enums section when the SDK profile includes it.'
-        ),
-        valueobjects: z.boolean().optional().describe(
-            'Return the value objects section when the SDK profile includes it.'
-        )
-    },
     {
         title: 'Get Domain Model Profile',
-        ...TOOL_ANNOTATIONS.READ
+
+        description:
+            'Retrieve the detailed profile of a Harbormaster domain model. ' +
+            'Use list_models to discover available domain models. ' +
+            'Inspect entities, relationships, enumerations and value objects ' +
+            'to determine whether a model satisfies the user requirements. ' +
+            'Optionally select specific profile sections. When no sections ' +
+            'are selected, return the complete domain model profile.',
+
+        inputSchema: {
+            name: z.string().min(1).describe(
+                'Exact domain model name returned by list_models.'
+            ),
+            entities: z.boolean().optional().describe(
+                'Include the entities section when true.'
+            ),
+            enums: z.boolean().optional().describe(
+                'Include the enumerations section when true.'
+            ),
+            valueobjects: z.boolean().optional().describe(
+                'Include the value objects section when true.'
+            )
+        },
+
+        outputSchema: z.object({}).catchall(z.unknown()).describe(
+            'Domain model profile containing model metadata and the ' +
+            'requested sections, including entities, relationships, ' +
+            'enumerations and value objects.'
+        ),
+
+        annotations: TOOL_ANNOTATIONS.READ
     },
     async ({
                name,
@@ -829,34 +1002,43 @@ server.tool(
             });
 
             return sdkResult(filteredProfile);
+
         } catch (error) {
             return sdkError('get_model_profile', error);
         }
     }
 );
 
-server.tool(
+server.registerTool(
     'upload_model',
-    'Uploads a new or modified domain model YAML file to the ' +
-    'Harbormaster platform. Use validate_model before uploading ' +
-    'to ensure the domain model is valid. Obtain user approval ' +
-    'before replacing an existing domain model. ' +
-    'Before authoring or modifying a domain model ' +
-    'consult the following MCP resource:' +
-    '' +
-    'harbormaster://specifications/domain-model' +
-    'Ensure the model conforms to the specification.',
-    {
-        name: z.string().min(1).describe(
-            'Name to assign to the domain model.'
-        ),
-        file_path: z.string().min(1).describe(
-            'Absolute path to the domain model YAML file.'
-        )
-    },
     {
         title: 'Upload Domain Model',
-        ...TOOL_ANNOTATIONS.UPDATE
+
+        description:
+            'Uploads a new or modified domain model YAML file to the ' +
+            'Harbormaster platform. Use validate_model before uploading ' +
+            'to ensure the domain model is valid. Obtain user approval ' +
+            'before replacing an existing domain model. ' +
+            'Before authoring or modifying a domain model, ' +
+            'consult the following MCP resource: ' +
+            'harbormaster://specifications/domain-model. ' +
+            'Ensure the model conforms to the specification.',
+
+        inputSchema: {
+            name: z.string().min(1).describe(
+                'Name to assign to the domain model.'
+            ),
+            file_path: z.string().min(1).describe(
+                'Absolute path to the domain model YAML file.'
+            )
+        },
+
+        outputSchema: z.object({}).catchall(z.unknown()).describe(
+            'Domain model upload outcome returned by the ' +
+            'Harbormaster platform.'
+        ),
+
+        annotations: TOOL_ANNOTATIONS.UPDATE
     },
     async ({ name, file_path }) => {
 
@@ -876,22 +1058,49 @@ server.tool(
     }
 );
 
-server.tool(
+server.registerTool(
     'download_model',
-    'Downloads the complete YAML definition of a Harbormaster ' +
-    'domain model. Optionally saves the model to a local YAML ' +
-    'file for subsequent modification, validation or upload.',
-    {
-        name: z.string().min(1).describe(
-            'Name of the domain model to download.'
-        ),
-        file_name: z.string().min(1).optional().describe(
-            'Optional YAML file name to save in the MCP workspace.'
-        )
-    },
     {
         title: 'Download Domain Model',
-        ...TOOL_ANNOTATIONS.CREATE
+
+        description:
+            'Download the complete YAML definition of an existing Harbormaster ' +
+            'domain model for inspection, modification or reuse. ' +
+            'Use list_models to discover valid model names. ' +
+            'Use get_model_profile instead when only inspecting model metadata. ' +
+            'When file_name is omitted, returns the YAML content without creating ' +
+            'a local file. When provided, saves the YAML to the specified file. ' +
+            'Use validate_model to validate modifications before submitting ' +
+            'them with upload_model.',
+
+        inputSchema: {
+            name: z.string().min(1).describe(
+                'Name of the domain model to download.'
+            ),
+            file_name: z.string().min(1).optional().describe(
+                'Optional YAML file name to save in the MCP workspace.'
+            )
+        },
+
+        outputSchema: {
+            name: z.string().describe(
+                'Name of the downloaded domain model.'
+            ),
+            yaml_content: z.string().optional().describe(
+                'Complete domain model definition in YAML format. ' +
+                'Returned when no file_name is provided.'
+            ),
+            filePath: z.string().optional().describe(
+                'Path to the saved YAML file within the MCP workspace. ' +
+                'Returned when file_name is provided.'
+            ),
+            message: z.string().optional().describe(
+                'Confirmation that the domain model was successfully ' +
+                'downloaded and saved to a local file.'
+            )
+        },
+
+        annotations: TOOL_ANNOTATIONS.CREATE
     },
     async ({ name, file_name }) => {
 
@@ -942,33 +1151,58 @@ server.tool(
                         type: 'text',
                         text: content
                     }
-                ]
+                ],
+                structuredContent: {
+                    name: name,
+                    yaml_content: content
+                }
             };
 
         } catch (error) {
 
-            return sdkError('download_model',error);
+            return sdkError('download_model', error);
         }
     }
 );
 
-server.tool(
+server.registerTool(
     'validate_model',
-    'Validates a Harbormaster domain model YAML file ' +
-    'without saving it to the platform.' +
-    '' +
-    'Before authoring, modifying or validating a domain model, ' +
-    'consult the following MCP resource: ' +
-    '' +
-    'harbormaster://specifications/domain-model',
-    {
-        file_path: z.string().min(1).describe(
-            'Absolute path to the domain model YAML file.'
-        )
-    },
     {
         title: 'Validate Domain Model',
-        ...TOOL_ANNOTATIONS.READ
+
+        description:
+            'Validates a Harbormaster domain model YAML file ' +
+            'without saving it to the platform. ' +
+            'Use this tool before invoking upload_model. ' +
+            'Before authoring, modifying or validating a domain model, ' +
+            'consult the following MCP resource: ' +
+            'harbormaster://specifications/domain-model',
+
+        inputSchema: {
+            file_path: z.string().min(1).describe(
+                'Absolute path to the domain model YAML file.'
+            )
+        },
+
+        outputSchema: {
+            valid: z.boolean().describe(
+                'Whether the domain model conforms to the ' +
+                'Harbormaster domain model specification.'
+            ),
+            errorCount: z.number().int().nonnegative().describe(
+                'Total number of validation errors detected.'
+            ),
+            errors: z.array(
+                z.string().describe(
+                    'Description of an individual domain model validation error.'
+                )
+            ).describe(
+                'Validation errors that must be corrected before uploading ' +
+                'the domain model. Empty when validation succeeds.'
+            )
+        },
+
+        annotations: TOOL_ANNOTATIONS.READ
     },
     async ({ file_path }) => {
 
@@ -986,34 +1220,53 @@ server.tool(
 
         } catch (error) {
 
-            return sdkError('validate_model',error);
+            return sdkError('validate_model', error);
         }
     }
 );
 
-server.tool(
+server.registerTool(
     'delete_model',
-    'Permanently deletes a domain model from the Harbormaster ' +
-    'platform. Obtain explicit user confirmation before invoking ' +
-    'this operation. This operation cannot be undone.',
-    {
-        name: z.string().min(1).describe(
-            'Name of the domain model to delete.'
-        ),
-        confirm: z.boolean().describe(
-            'Must be true to confirm deletion of the domain model.'
-        )
-    },
     {
         title: 'Delete Domain Model',
-        ...TOOL_ANNOTATIONS.UPDATE
+
+        description:
+            'Permanently deletes a domain model from the Harbormaster ' +
+            'platform. Use list_models to identify the domain model. ' +
+            'Obtain explicit user confirmation before invoking ' +
+            'this operation. This operation cannot be undone.',
+
+        inputSchema: {
+            name: z.string().min(1).describe(
+                'Exact name of the domain model to delete, ' +
+                'as returned by list_models.'
+            ),
+            confirm: z.boolean().describe(
+                'Must be true and reflect explicit user approval ' +
+                'to delete the domain model.'
+            )
+        },
+
+        outputSchema: z.object({
+            success: z.boolean().describe(
+                'Whether the domain model was successfully deleted.'
+            ),
+            message: z.string().optional().describe(
+                'Deletion confirmation or explanation of why ' +
+                'the operation was unsuccessful.'
+            ),
+            name: z.string().optional().describe(
+                'Name of the successfully deleted domain model.'
+            )
+        }).catchall(z.unknown()),
+
+        annotations: TOOL_ANNOTATIONS.UPDATE
     },
     async ({ name, confirm }) => {
 
         try {
 
             if (confirm !== true) {
-
                 return sdkResult({
                     success: false,
                     message: 'Model deletion was not confirmed.'
@@ -1023,7 +1276,6 @@ server.tool(
             const result = await hm.deleteModel(name);
 
             if (result.success === true) {
-
                 return sdkResult({
                     success: true,
                     message: 'Model deleted.',
@@ -1035,7 +1287,7 @@ server.tool(
 
         } catch (error) {
 
-            return sdkError('delete_model',error);
+            return sdkError('delete_model', error);
         }
     }
 );
@@ -1044,80 +1296,144 @@ server.tool(
 // Blueprints
 // -----------------------------------------------------------------------------
 
-server.tool(
+server.registerTool(
     'list_blueprints',
-    'Discover blueprints, optionally filtered by text hint or category.',
-    {
-        filter: z.string().optional(),
-        category: z.string().optional()
-    },
     {
         title: 'List Engineering Blueprints',
-        ...TOOL_ANNOTATIONS.READ
+
+        description:
+            'Discover reusable engineering blueprints available through Harbormaster. ' +
+            'Use this tool to identify a blueprint that satisfies the technology ' +
+            'and architectural requirements of a system. Optionally filter by ' +
+            'keyword or category. When no filters are provided, list all available ' +
+            'blueprints. Use get_blueprint_profile to inspect the capabilities, ' +
+            'configuration options and supported features of a selected blueprint.',
+
+        inputSchema: {
+            filter: z.string().optional().describe(
+                'Search keyword used to discover relevant engineering blueprints.'
+            ),
+            category: z.string().optional().describe(
+                'Engineering blueprint category used to narrow the search. ' +
+                'Defaults to all categories.'
+            )
+        },
+
+        outputSchema: {
+            result: z.array(
+                z.record(z.string(), z.unknown()).describe(
+                    'Engineering blueprint metadata returned by Harbormaster. ' +
+                    'Use the blueprint name with get_blueprint_profile ' +
+                    'to inspect its detailed engineering capabilities.'
+                )
+            ).describe(
+                'Collection of available engineering blueprints matching ' +
+                'the specified keyword and category filters.'
+            )
+        },
+
+        annotations: TOOL_ANNOTATIONS.READ
     },
     async ({ filter, category }) => {
         try {
-            const blueprints = await hm.listBlueprints(filter, category ?? 'all');
+            const blueprints = await hm.listBlueprints(
+                filter,
+                category ?? 'all'
+            );
+
             return sdkResult(blueprints);
+
         } catch (error) {
             return sdkError('list_blueprints', error);
         }
     }
 );
 
-server.tool(
+server.registerTool(
     'get_blueprint_profile',
-    'Get a blueprint profile by ID.',
-    {
-        name: z.string().min(1)
-    },
     {
         title: 'Get Engineering Blueprint Profile',
-        ...TOOL_ANNOTATIONS.READ
+
+        description:
+            'Retrieve the profile of a specific Harbormaster engineering blueprint. ' +
+            'Use list_blueprints to discover available blueprint names. ' +
+            'Inspect the profile to understand supported technologies, architectural ' +
+            'patterns, features, parameters and configuration options. ' +
+            'Use this information before constructing a System-as-Code definition ' +
+            'to ensure the requested system conforms to the selected blueprint.',
+
+        inputSchema: {
+            name: z.string().min(1).describe(
+                'Exact engineering blueprint name returned by list_blueprints.'
+            )
+        },
+
+        outputSchema: z.object({}).catchall(z.unknown()).describe(
+            'Engineering blueprint profile containing blueprint metadata, ' +
+            'supported technologies, architectural patterns, features, ' +
+            'parameters and configuration options used when constructing ' +
+            'a System-as-Code definition.'
+        ),
+
+        annotations: TOOL_ANNOTATIONS.READ
     },
     async ({ name }) => {
         try {
             const profile = await hm.blueprintProfile(name);
+
             return sdkResult(profile);
+
         } catch (error) {
             return sdkError('get_blueprint_profile', error);
         }
     }
 );
 
-server.tool(
-    "validate_blueprint",
-    "Validate a Harbormaster engineering blueprint using its Git repository clone URL. " +
-    "Returns validation results without publishing the blueprint. " +
-    "This capability is available exclusively in Harbormaster Enterprise installations " +
-    "and is not available in Community installations. " +
-    "If an Unauthorized response is received in a Community installation, " +
-    "inform the user that blueprint validation requires Harbormaster Enterprise. " +
-    "Do not interpret this response as an authentication failure or attempt to reauthenticate." +
-    enterpriseBlueprintGuidance,
-{
-        gitCloneURL: z.string().min(1).describe(
-            "The Git clone URL of the blueprint repository."
-        )
+server.registerTool(
+    'validate_blueprint',
+    {
+        title: 'Validate Engineering Blueprint',
+
+        description:
+            'Validate a Harbormaster engineering blueprint using its Git repository clone URL. ' +
+            'Returns validation results without publishing the blueprint. ' +
+            'This capability is available exclusively in Harbormaster Enterprise installations ' +
+            'and is not available in Community installations. ' +
+            'If an Unauthorized response is received in a Community installation, ' +
+            'inform the user that blueprint validation requires Harbormaster Enterprise. ' +
+            'Do not interpret this response as an authentication failure or attempt to reauthenticate. ',
+
+        inputSchema: {
+            gitCloneURL: z.string().min(1).describe(
+                'The Git clone URL of the blueprint repository.'
+            )
+        },
+
+        outputSchema: z.object({}).catchall(z.unknown()).describe(
+            'Engineering blueprint validation results returned by ' +
+            'Harbormaster, used to determine whether the blueprint ' +
+            'is suitable for publishing through upload_blueprint.'
+        ),
+
+        annotations: {
+            readOnlyHint: false,
+            destructiveHint: true,
+            idempotentHint: true,
+            openWorldHint: true
+        },
     },
     async ({ gitCloneURL }) => {
         try {
             const result = await hm.validateBlueprint(gitCloneURL);
 
-            return {
-                content: [
-                    {
-                        type: "text",
-                        text: JSON.stringify(result, null, 2)
-                    }
-                ]
-            };
+            return sdkResult(result);
+
         } catch (error) {
             return {
                 isError: true,
                 content: [
                     {
-                        type: "text",
+                        type: 'text',
                         text: error.message
                     }
                 ]
@@ -1126,41 +1442,49 @@ server.tool(
     }
 );
 
-server.tool(
-    "upload_blueprint",
-    "Upload a Harbormaster engineering blueprint using its Git repository clone URL. " +
-    "Causes the blueprint to be validated, published and launches a verification run. " +
-    "On success, returns a response containing a blueprint certification identifier." +
-    "Use the blueprint certification identifier to query the blueprint certification status. " +
-    "This capability is available exclusively in Harbormaster Enterprise installations " +
-    "and is not available in Community installations. " +
-    "If an Unauthorized response is received in a Community installation, " +
-    "inform the user that blueprint validation requires Harbormaster Enterprise. " +
-    "Do not interpret this response as an authentication failure or attempt to reauthenticate." +
-    enterpriseBlueprintGuidance,
-{
-        gitCloneURL: z.string().min(1).describe(
-            "The Git clone URL of the blueprint repository to upload."
-        )
+server.registerTool(
+    'upload_blueprint',
+    {
+        title: 'Upload Engineering Blueprint',
+
+        description:
+            'Upload a Harbormaster engineering blueprint using its Git repository clone URL. ' +
+            'Causes the blueprint to be validated, published and launches a verification run. ' +
+            'On success, returns a response containing a blueprint certification identifier. ' +
+            'Use check_blueprint_certification with the returned certification identifier ' +
+            'to monitor blueprint verification progress and results. ' +
+            'This capability is available exclusively in Harbormaster Enterprise installations ' +
+            'and is not available in Community installations. ' +
+            'If an Unauthorized response is received in a Community installation, ' +
+            'inform the user that blueprint upload requires Harbormaster Enterprise. ' +
+            'Do not interpret this response as an authentication failure or attempt to reauthenticate. ',
+
+        inputSchema: {
+            gitCloneURL: z.string().min(1).describe(
+                'The Git clone URL of the blueprint repository to upload.'
+            )
+        },
+
+        outputSchema: z.object({}).catchall(z.unknown()).describe(
+            'Engineering blueprint upload outcome returned by Harbormaster. ' +
+            'On success, contains the blueprint certification identifier ' +
+            'required by check_blueprint_certification to monitor verification.'
+        ),
+
+        annotations: TOOL_ANNOTATIONS.UPDATE
     },
     async ({ gitCloneURL }) => {
         try {
             const result = await hm.uploadBlueprint(gitCloneURL);
 
-            return {
-                content: [
-                    {
-                        type: "text",
-                        text: JSON.stringify(result, null, 2)
-                    }
-                ]
-            };
+            return sdkResult(result);
+
         } catch (error) {
             return {
                 isError: true,
                 content: [
                     {
-                        type: "text",
+                        type: 'text',
                         text: error.message
                     }
                 ]
@@ -1169,36 +1493,48 @@ server.tool(
     }
 );
 
-server.tool(
-    "download_blueprint",
-    "Download an existing engineering blueprint for inspection, study, " +
-    "customization or further development. Blueprint source provides insight " +
-    "into how architectural decisions, technology expertise and engineering " +
-    "practices can be captured as reusable, executable engineering knowledge. " +
-    enterpriseBlueprintGuidance,
+server.registerTool(
+    'download_blueprint',
     {
-        name: z.string().min(1).describe(
-            "The name of the blueprint to download."
-        )
+        title: 'Download Engineering Blueprint',
+
+        description:
+            'Download an existing engineering blueprint as a ZIP archive for ' +
+            'inspection, customization or further development. ' +
+            'The archive is saved in the current working directory, overwriting ' +
+            'any existing file with the same name. ' +
+            'Use list_blueprints to discover valid blueprint names. ' +
+            'Use get_blueprint_profile instead when only inspecting blueprint metadata. ' +
+            'Blueprint downloading requires Enterprise edition. ' +
+            'If rejected due to Community edition restrictions, explain the ' +
+            'corresponding Enterprise capability without retrying the operation.',
+
+        inputSchema: {
+            name: z.string().min(1).describe(
+                'Exact engineering blueprint name returned by list_blueprints.'
+            )
+        },
+
+        outputSchema: z.object({}).catchall(z.unknown()).describe(
+            'Engineering blueprint download result returned by Harbormaster, ' +
+            'providing access to the blueprint source for inspection, ' +
+            'customization or further development.'
+        ),
+
+        annotations: TOOL_ANNOTATIONS.READ
     },
     async ({ name }) => {
         try {
             const result = await hm.downloadBlueprint(name);
 
-            return {
-                content: [
-                    {
-                        type: "text",
-                        text: JSON.stringify(result, null, 2)
-                    }
-                ]
-            };
+            return sdkResult(result);
+
         } catch (error) {
             return {
                 isError: true,
                 content: [
                     {
-                        type: "text",
+                        type: 'text',
                         text: error.message
                     }
                 ]
@@ -1207,28 +1543,50 @@ server.tool(
     }
 );
 
-server.tool(
+server.registerTool(
     'check_blueprint_certification',
-    'Check a blueprint certification by certification ID. ' +
-    'Exclude verification stages with a status of NOT_APPLICABLE ' +
-    'from all score and progress calculations. ' +
-    'Do not interpret NOT_APPLICABLE as a failure, pending stage, ' +
-    'or incomplete verification. ' +
-    'Report these stages as intentionally excluded from the ' +
-    'verification scope. ' +
-    'Distinguish software verification results from delivery ' +
-    'verification results when reporting the certification outcome.',
-    {
-        cert_id: z.string().min(1)
-    },
     {
         title: 'Check Blueprint Certification',
-        ...TOOL_ANNOTATIONS.READ
+
+        description:
+            'Retrieve the verification status and certification results of ' +
+            'an engineering blueprint. Use this tool after upload_blueprint ' +
+            'to monitor verification progress and identify failed stages. ' +
+            'Check a blueprint certification by certification ID. ' +
+            'Exclude verification stages with a status of NOT_APPLICABLE ' +
+            'from all score and progress calculations. ' +
+            'Do not interpret NOT_APPLICABLE as a failure, pending stage, ' +
+            'or incomplete verification. ' +
+            'Report these stages as intentionally excluded from the ' +
+            'verification scope. ' +
+            'Distinguish software verification results from delivery ' +
+            'verification results when reporting the certification outcome.',
+
+        inputSchema: {
+            cert_id: z.string().min(1).describe(
+                'Blueprint certification identifier returned by upload_blueprint. ' +
+                'Identifies the verification run whose status and results ' +
+                'are being requested.'
+            )
+        },
+
+        outputSchema: z.object({}).catchall(z.unknown()).describe(
+            'Engineering blueprint certification results returned by ' +
+            'Harbormaster, including verification stage statuses, ' +
+            'progress, scores and diagnostic information used to ' +
+            'determine the certification outcome.'
+        ),
+
+        annotations: TOOL_ANNOTATIONS.READ
     },
     async ({ cert_id }) => {
         try {
-            const certification = await hm.checkBlueprintCertification(cert_id);
+            const certification = await hm.checkBlueprintCertification(
+                cert_id
+            );
+
             return sdkResult(certification);
+
         } catch (error) {
             return sdkError('check_blueprint_certification', error);
         }
@@ -1266,61 +1624,130 @@ server.tool(
 // MCP connectivity test
 // -----------------------------------------------------------------------------
 
-server.tool(
+server.registerTool(
     'ping',
-    'Test whether the MCP server can return a tool response.',
-    {},
     {
-        title: 'Test MCP Connectivity',
-        ...TOOL_ANNOTATIONS.LOCAL_READ
+        title: 'Ping Harbormaster MCP Server',
+        description:
+            'Check whether the Harbormaster MCP server is running ' +
+            'and responsive. Does not require authentication.',
+        inputSchema: {},
+        outputSchema: {
+            result: z.literal('PONG').describe(
+                'Confirms that the MCP server is operational.'
+            )
+        },
+        annotations: TOOL_ANNOTATIONS.LOCAL_READ
     },
-    async () => ({
-        content: [
-            {
-                type: 'text',
-                text: 'PONG - MCP response received'
+    async () => {
+        return {
+            content: [
+                {
+                    type: 'text',
+                    text: 'PONG'
+                }
+            ],
+            structuredContent: {
+                result: 'PONG'
             }
-        ]
-    })
+        };
+    }
 );
 
 // -----------------------------------------------------------------------------
 // System generation and management
 // -----------------------------------------------------------------------------
 
-server.tool(
+server.registerTool(
     'generate_system',
-    'Generates a system using a Harbormaster System-as-Code ' +
-    'YAML definition. Before constructing the definition, ' +
-    'identify the appropriate domain model and engineering blueprint. ' +
-    'Use list_system_as_code_examples to discover available examples ' +
-    'and get_system_as_code_example to retrieve the example ' +
-    'corresponding to the selected blueprint. ' +
-    'Consult the example system-as-code YAML file that matches the name of the blueprint for supported configuration options. ' +
-    'Adapt the example to satisfy the user requirements. ' +
-    'If system as code file does not have a docker repository assigned, ask the user for it and assign it as an input arg' +
-    'If system as code file does not have a docker orgName assigned, ask the user for it and assign it as an input arg' +
-    'If system as code file does not have a git hub repository assigned, ask the user for it and assign it as an input arg' +
-    "Generation starts an asynchronous certification; after calling this, monitor certificationId with check_system_certification until Publish passes or a stage fails." +
-    'Do not invent unsupported YAML properties or configuration options.',
-    {
-        yaml_content: z.string().min(1).describe(
-            'Complete YAML System-as-Code definition.'
-        ),
-        file_name: z.string().optional().describe(
-            'Optional simple filename for the saved input; defaults to system.yaml.'
-        ),
-        application_name: z.string().optional(),
-        application_description: z.string().optional(),
-        blueprint_name: z.string().optional(),
-        model_name: z.string().optional(),
-        git_repository: z.string().optional(),
-        docker_org_name: z.string().optional(),
-        docker_repository: z.string().optional(),
-    },
     {
         title: 'Generate Software System',
-        ...TOOL_ANNOTATIONS.CREATE
+
+        description:
+            'Generates a system using a Harbormaster System-as-Code ' +
+            'YAML definition. Before constructing the definition, ' +
+            'identify the appropriate domain model and engineering blueprint. ' +
+            'Use list_models and list_blueprints to discover available options. ' +
+            'Use list_system_as_code_examples to discover available examples ' +
+            'and get_system_as_code_example to retrieve the example ' +
+            'corresponding to the selected blueprint. ' +
+            'Consult the example for supported configuration options. ' +
+            'Adapt the example to satisfy the user requirements. ' +
+            'Request GitHub repository information when required by the ' +
+            'connected Harbormaster installation and delivery configuration. ' +
+            'Docker image publishing is available exclusively in Enterprise ' +
+            'installations. Request Docker repository and organization ' +
+            'information only when Docker image publishing is supported ' +
+            'and requested by the user. ' +
+            'Generation starts an asynchronous certification. ' +
+            'Use the returned certification identifier with ' +
+            'check_system_certification to monitor verification progress ' +
+            'until certification completes or a verification stage fails. ' +
+            'Do not invent unsupported YAML properties or configuration options.',
+
+        inputSchema: {
+            yaml_content: z.string().min(1).describe(
+                'Complete System-as-Code YAML definition conforming to the ' +
+                'Harbormaster System-as-Code specification.'
+            ),
+            file_name: z.string().optional().describe(
+                'Simple filename for the saved YAML input. ' +
+                'Defaults to system.yaml.'
+            ),
+            application_name: z.string().optional().describe(
+                'Name to assign to the generated software application.'
+            ),
+            application_description: z.string().optional().describe(
+                'Human-readable description of the application and its purpose.'
+            ),
+            blueprint_name: z.string().optional().describe(
+                'Engineering blueprint name returned by list_blueprints. ' +
+                'Determines the technologies and architectural patterns ' +
+                'used to engineer the system.'
+            ),
+            model_name: z.string().optional().describe(
+                'Domain model name returned by list_models. ' +
+                'Defines the domain structure of the system being engineered.'
+            ),
+            git_repository: z.string().optional().describe(
+                'Target GitHub repository for publishing generated source code, ' +
+                'when supported by the connected Harbormaster installation.'
+            ),
+            docker_org_name: z.string().optional().describe(
+                'Docker organization or namespace for publishing the generated ' +
+                'container image. Applicable to Enterprise installations.'
+            ),
+            docker_repository: z.string().optional().describe(
+                'Target Docker repository for publishing the generated ' +
+                'container image. Applicable to Enterprise installations.'
+            )
+        },
+
+        outputSchema: {
+            response: z.object({
+                certificationId: z.string().describe(
+                    'Unique system certification identifier. ' +
+                    'Pass this value to check_system_certification ' +
+                    'as the cert_id parameter to monitor verification.'
+                )
+            }).catchall(z.unknown()).describe(
+                'System generation response returned by Harbormaster, ' +
+                'including the certification identifier and additional ' +
+                'engineering execution metadata.'
+            ),
+
+            input_file: z.string().describe(
+                'Filename of the saved System-as-Code YAML definition ' +
+                'within the MCP input directory.'
+            ),
+
+            next_step: z.string().describe(
+                'Instructions for monitoring the asynchronous system ' +
+                'certification and reporting verification results.'
+            )
+        },
+
+        annotations: TOOL_ANNOTATIONS.CREATE
     },
     async ({
                yaml_content,
@@ -1345,39 +1772,66 @@ server.tool(
             });
 
             const inputOptions = Object.fromEntries(
-                Object.entries(options).filter(([, value]) => value !== undefined)
+                Object.entries(options).filter(
+                    ([, value]) => value !== undefined
+                )
             );
 
-            const response = await hm.generateSystem(target, inputOptions);
+            const response = await hm.generateSystem(
+                target,
+                inputOptions
+            );
 
             // Do not echo input credentials into the response.
             return sdkResult({
                 response,
                 input_file: path.basename(target),
-                next_step: `Certification ${response.certificationId} is running (about 5–10 minutes). ` +
-                    'Monitor it with check_system_certification about every 60s until Publish Verification is PASSED or any stage FAILS, ' +
-                    'reporting only stage changes, then summarize all six stages with GitHub URL and Docker image.'
+                next_step:
+                    `Certification ${response.certificationId} is running (about 5–10 minutes). ` +
+                    'Monitor it with check_system_certification about every 60s ' +
+                    'until certification completes or any applicable stage fails. ' +
+                    'Report only stage changes while verification is running. ' +
+                    'Summarize all six verification stages, identifying ' +
+                    'NOT_APPLICABLE stages as intentionally excluded. ' +
+                    'Include the GitHub URL and Docker image when available.'
             });
+
         } catch (error) {
             return sdkError('generate_system', error);
         }
     }
 );
 
-server.tool(
+server.registerTool(
     'regenerate_system',
-    'Regenerate an existing system using its system ID. ' +
-    'This initiates a new build for the existing system. ' +
-    'Use list_systems to discover available systems and their IDs. ' +
-    'Use list_builds to retrieve the build history after regeneration.',
-    {
-        system_id: z.string().min(1).describe(
-            'The unique identifier of the existing system to regenerate.'
-        )
-    },
     {
         title: 'Regenerate Software System',
-        ...TOOL_ANNOTATIONS.UPDATE
+
+        description:
+            'Regenerate an existing Harbormaster system using its unique system ID, ' +
+            'initiating a new build and verification cycle. ' +
+            'It uses the same input parameters as the original system generation. ' +
+            'Use list_systems to discover existing systems and their identifiers. ' +
+            'Use generate_system instead when creating a new system. ' +
+            'Regeneration is asynchronous and each successful invocation initiates ' +
+            'a new build. Do not repeatedly invoke while awaiting completion. ' +
+            'Use check_system_certification to monitor verification progress ' +
+            'and list_builds to inspect build history.',
+
+        inputSchema: {
+            system_id: z.string().min(1).describe(
+                'Unique identifier of the existing system to regenerate, ' +
+                'as returned by list_systems.'
+            )
+        },
+
+        outputSchema: z.object({}).catchall(z.unknown()).describe(
+            'System regeneration response returned by Harbormaster, ' +
+            'containing the outcome of the request to initiate a new ' +
+            'engineering and verification run for the existing system.'
+        ),
+
+        annotations: TOOL_ANNOTATIONS.UPDATE
     },
     async ({ system_id }) => {
         try {
@@ -1391,69 +1845,139 @@ server.tool(
     }
 );
 
-server.tool(
+server.registerTool(
     'list_systems',
-    'List systems available to the current identity (SDK access rules apply).',
-    {},
     {
         title: 'List Software Systems',
-        ...TOOL_ANNOTATIONS.READ
+
+        description:
+            'List systems available to the current Harbormaster identity ' +
+            'subject to SDK access rules. Use this tool to discover ' +
+            'existing systems, their names and unique identifiers ' +
+            'before invoking regenerate_system, delete_system or list_builds.',
+
+        inputSchema: {},
+
+        outputSchema: {
+            result: z.array(
+                z.record(z.string(), z.unknown()).describe(
+                    'Software system metadata returned by Harbormaster, ' +
+                    'including the system name and unique identifier.'
+                )
+            ).describe(
+                'Collection of software systems accessible to the ' +
+                'currently authenticated Harbormaster identity.'
+            )
+        },
+
+        annotations: TOOL_ANNOTATIONS.READ
     },
     async () => {
         try {
             const systems = await hm.listSystems();
+
             return sdkResult(systems);
+
         } catch (error) {
             return sdkError('list_systems', error);
         }
     }
 );
 
-server.tool(
+server.registerTool(
     'delete_system',
-    'Delete a system by name. Requires explicit confirmation.',
-    {
-        name: z.string().min(1),
-        confirm: z.literal(true).describe(
-            'Must be true to confirm this destructive operation.'
-        )
-    },
     {
         title: 'Delete Software System',
-        ...TOOL_ANNOTATIONS.UPDATE
+
+        description:
+            'Permanently delete an existing software system from Harbormaster. ' +
+            'Use list_systems to identify the system by name. ' +
+            'Obtain explicit user confirmation before invoking this operation. ' +
+            'Do not invoke this tool without user approval.',
+
+        inputSchema: {
+            name: z.string().min(1).describe(
+                'Exact name of the software system to delete, ' +
+                'as returned by list_systems.'
+            ),
+            confirm: z.literal(true).describe(
+                'Must be true and reflect explicit user approval ' +
+                'to perform this destructive operation.'
+            )
+        },
+
+        outputSchema: z.object({}).catchall(z.unknown()).describe(
+            'System deletion response returned by Harbormaster, ' +
+            'indicating the outcome of the requested deletion operation.'
+        ),
+
+        annotations: TOOL_ANNOTATIONS.UPDATE
     },
-    async ({ name }) => {
+    async ({ name, confirm }) => {
         try {
+            if (confirm !== true) {
+                throw new Error(
+                    'Explicit confirmation is required to delete a system.'
+                );
+            }
+
             const deletion = await hm.deleteSystem(name);
+
             return sdkResult(deletion);
+
         } catch (error) {
             return sdkError('delete_system', error);
         }
     }
 );
 
-server.tool(
+server.registerTool(
     'check_system_certification',
-    'Check a system certification by certification ID. ' +
-    'Exclude verification stages with a status of NOT_APPLICABLE ' +
-    'from all score and progress calculations. ' +
-    'Do not interpret NOT_APPLICABLE as a failure, pending stage, ' +
-    'or incomplete verification. ' +
-    'Report these stages as intentionally excluded from the ' +
-    'verification scope. ' +
-    'Distinguish software verification results from delivery ' +
-    'verification results when reporting the certification outcome.',
-    {
-        cert_id: z.string().min(1)
-    },
     {
         title: 'Check System Certification',
-        ...TOOL_ANNOTATIONS.READ
+
+        description:
+            'Retrieve the verification status and certification results of ' +
+            'a Harbormaster software system. Use this tool after generate_system ' +
+            'to monitor engineering progress, identify failed verification stages ' +
+            'and determine the final certification outcome. ' +
+            'Check a system certification by certification ID. ' +
+            'Exclude verification stages with a status of NOT_APPLICABLE ' +
+            'from all score and progress calculations. ' +
+            'Do not interpret NOT_APPLICABLE as a failure, pending stage, ' +
+            'or incomplete verification. ' +
+            'Report these stages as intentionally excluded from the ' +
+            'verification scope. ' +
+            'Distinguish software verification results from delivery ' +
+            'verification results when reporting the certification outcome.',
+
+        inputSchema: {
+            cert_id: z.string().min(1).describe(
+                'System certification identifier returned in ' +
+                'response.certificationId by generate_system. ' +
+                'Identifies the engineering and verification run whose ' +
+                'status, progress and results are being requested.'
+            )
+        },
+
+        outputSchema: z.object({}).catchall(z.unknown()).describe(
+            'System certification results returned by Harbormaster, ' +
+            'including verification stage statuses, progress, scores, ' +
+            'diagnostic information and certification outcome. ' +
+            'May include generated source repository and container image ' +
+            'information when applicable to the delivery configuration.'
+        ),
+
+        annotations: TOOL_ANNOTATIONS.READ
     },
     async ({ cert_id }) => {
         try {
-            const certification = await hm.checkSystemCertification(cert_id);
+            const certification = await hm.checkSystemCertification(
+                cert_id
+            );
+
             return sdkResult(certification);
+
         } catch (error) {
             return sdkError('check_system_certification', error);
         }
@@ -1464,25 +1988,53 @@ server.tool(
 // Builds
 // -----------------------------------------------------------------------------
 
-server.tool(
+server.registerTool(
     'list_builds',
-    'List builds associated with a system ID.',
-    {
-        system_id: z.union([z.string(), z.number()])
-    },
     {
         title: 'List System Builds',
-        ...TOOL_ANNOTATIONS.READ
+
+        description:
+            'Retrieve the build history associated with an existing ' +
+            'Harbormaster software system. Use list_systems to discover ' +
+            'available systems and their identifiers. Use this tool to ' +
+            'inspect engineering execution history, including builds ' +
+            'initiated through system generation and regeneration.',
+
+        inputSchema: {
+            system_id: z.union([z.string(), z.number()]).describe(
+                'Unique numeric identifier of the software system, ' +
+                'as returned by list_systems. Accepts a number or ' +
+                'its string representation.'
+            )
+        },
+
+        outputSchema: {
+            result: z.array(
+                z.record(z.string(), z.unknown()).describe(
+                    'Individual build record containing engineering ' +
+                    'execution metadata returned by Harbormaster.'
+                )
+            ).describe(
+                'Collection of build records associated with the ' +
+                'specified software system, representing its ' +
+                'engineering execution history.'
+            )
+        },
+
+        annotations: TOOL_ANNOTATIONS.READ
     },
     async ({ system_id }) => {
         try {
             const builds = await hm.listBuilds(system_id);
+
             return sdkResult(builds);
+
         } catch (error) {
             return sdkError('list_builds', error);
         }
     }
 );
+
 /*
 server.tool(
     'download_build',
