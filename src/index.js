@@ -1,6 +1,12 @@
 #!/usr/bin/env node
 'use strict';
 
+const {
+    registerAppTool,
+    registerAppResource,
+    RESOURCE_MIME_TYPE
+} = require("@modelcontextprotocol/ext-apps/server");
+
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -8,6 +14,21 @@ const { McpServer } = require('@modelcontextprotocol/sdk/server/mcp.js');
 const { StdioServerTransport } = require('@modelcontextprotocol/sdk/server/stdio.js');
 const { z } = require('zod');
 const packageInfo = require('../package.json');
+
+const BLUEPRINTS_UI_URI =
+    "ui://harbormaster/blueprints.html";
+
+const MODELS_UI_URI =
+    "ui://harbormaster/models.html";
+
+const SYSTEMS_UI_URI =
+    "ui://harbormaster/systems.html";
+
+const BUILDS_UI_URI =
+    "ui://harbormaster/builds.html";
+
+const CERTIFICATION_UI_URI =
+    "ui://harbormaster/certification.html";
 
 const server = new McpServer({
     name: 'harbormaster-mcp-server',
@@ -104,59 +125,6 @@ function isCertificationNotFound(value) {
         /Failed to locate a (blueprint|system) certification/i.test(message);
 }
 
-function applyProfileFilters(profile, flags) {
-    if (!profile || typeof profile !== 'object') return profile;
-
-    const output = Array.isArray(profile) ? [...profile] : { ...profile };
-
-    const requested = ['entities', 'enums', 'valueobjects']
-        .filter(key => flags[key]);
-
-    if (!requested.length) return output;
-
-    const normalized = {
-        entities: ['entities', 'entity'],
-        enums: ['enums', 'enum'],
-        valueobjects: [
-            'valueobjects',
-            'value_objects',
-            'value-objects',
-            'valueObjects'
-        ]
-    };
-
-    const selected = {};
-
-    for (const key of requested) {
-        for (const alias of normalized[key]) {
-            if (Object.prototype.hasOwnProperty.call(output, alias)) {
-                selected[alias] = output[alias];
-            }
-        }
-    }
-
-    const metadataKeys = [
-        'id',
-        'name',
-        'title',
-        'description',
-        'category',
-        'industry',
-        'version'
-    ];
-
-    for (const key of metadataKeys) {
-        if (Object.prototype.hasOwnProperty.call(output, key)) {
-            selected[key] = output[key];
-        }
-    }
-
-    return Object.keys(selected).length >
-    metadataKeys.filter(key => key in output).length
-        ? selected
-        : output;
-}
-
 function safeName(value, label) {
     if (typeof value !== 'string' || !value.trim()) {
         throw new Error(`${label} must be a non-empty string.`);
@@ -193,11 +161,12 @@ function sdkError(toolName, error) {
     };
 }
 
-function sdkResult(value) {
+function sdkResult(value, view = null) {
 
-    const structuredContent =
-        value !== null &&
-        typeof value === 'object' &&
+    const structuredContent = view
+        ? { view, result: value ?? null }
+        : value !== null &&
+        typeof value === "object" &&
         !Array.isArray(value)
             ? value
             : { result: value ?? null };
@@ -205,8 +174,8 @@ function sdkResult(value) {
     return {
         content: [
             {
-                type: 'text',
-                text: JSON.stringify(value ?? null, null, 2)
+                type: "text",
+                text: JSON.stringify(value ?? null)
             }
         ],
         structuredContent
@@ -216,6 +185,174 @@ function sdkResult(value) {
 // -----------------------------------------------------------------------------
 // Resource Registration
 // -----------------------------------------------------------------------------
+
+const UI_DIR = path.resolve(__dirname, "..", "resources", "ui");
+
+server.registerResource(
+    "blueprint-explorer",
+    BLUEPRINTS_UI_URI,
+    {
+        mimeType: "text/html;profile=mcp-app"
+    },
+    async () => {
+
+        console.error("MCP RESOURCE: Blueprint HTML requested");
+
+        const filePath = path.resolve(
+            __dirname, "..", "resources", "ui", "blueprints.html"
+        );
+
+        console.error("MCP RESOURCE: File:", filePath);
+        console.error("MCP RESOURCE: File exists:", fs.existsSync(filePath));
+
+        const html = await fs.promises.readFile(filePath, "utf8");
+
+        console.error("MCP RESOURCE: HTML length:", html.length);
+
+        return {
+            contents: [
+                {
+                    uri: BLUEPRINTS_UI_URI,
+                    mimeType: RESOURCE_MIME_TYPE,
+                    text: html
+                }
+            ]
+        };
+    }
+);
+
+server.registerResource(
+    "model-explorer",
+    MODELS_UI_URI,
+    {
+        mimeType: "text/html;profile=mcp-app"
+    },
+    async () => {
+
+        console.error("MCP RESOURCE: Model HTML requested");
+
+        const filePath = path.resolve(
+            __dirname, "..", "resources", "ui", "models.html"
+        );
+
+        console.error("MCP RESOURCE: File:", filePath);
+        console.error("MCP RESOURCE: File exists:", fs.existsSync(filePath));
+
+        const html = await fs.promises.readFile(filePath, "utf8");
+
+        console.error("MCP RESOURCE: HTML length:", html.length);
+
+        return {
+            contents: [
+                {
+                    uri: MODELS_UI_URI,
+                    mimeType: RESOURCE_MIME_TYPE,
+                    text: html
+                }
+            ]
+        };
+    }
+);
+
+server.registerResource(
+    "system-explorer",
+    SYSTEMS_UI_URI,
+    {
+        mimeType: "text/html;profile=mcp-app"
+    },
+    async () => {
+
+        console.error("MCP RESOURCE: System HTML requested");
+
+        const filePath = path.resolve(
+            __dirname, "..", "resources", "ui", "systems.html"
+        );
+
+        console.error("MCP RESOURCE: File:", filePath);
+        console.error("MCP RESOURCE: File exists:", fs.existsSync(filePath));
+
+        const html = await fs.promises.readFile(filePath, "utf8");
+
+        console.error("MCP RESOURCE: HTML length:", html.length);
+
+        return {
+            contents: [
+                {
+                    uri: SYSTEMS_UI_URI,
+                    mimeType: RESOURCE_MIME_TYPE,
+                    text: html
+                }
+            ]
+        };
+    }
+);
+
+server.registerResource(
+    "build-explorer",
+    BUILDS_UI_URI,
+    {
+        mimeType: "text/html;profile=mcp-app"
+    },
+    async () => {
+
+        console.error("MCP RESOURCE: Build HTML requested");
+
+        const filePath = path.resolve(
+            __dirname, "..", "resources", "ui", "builds.html"
+        );
+
+        console.error("MCP RESOURCE: File:", filePath);
+        console.error("MCP RESOURCE: File exists:", fs.existsSync(filePath));
+
+        const html = await fs.promises.readFile(filePath, "utf8");
+
+        console.error("MCP RESOURCE: HTML length:", html.length);
+
+        return {
+            contents: [
+                {
+                    uri: BUILDS_UI_URI,
+                    mimeType: RESOURCE_MIME_TYPE,
+                    text: html
+                }
+            ]
+        };
+    }
+);
+
+server.registerResource(
+    "certification-explorer",
+    CERTIFICATION_UI_URI,
+    {
+        mimeType: "text/html;profile=mcp-app"
+    },
+    async () => {
+
+        console.error("MCP RESOURCE: Certification HTML requested");
+
+        const filePath = path.resolve(
+            __dirname, "..", "resources", "ui", "certifications.html"
+        );
+
+        console.error("MCP RESOURCE: File:", filePath);
+        console.error("MCP RESOURCE: File exists:", fs.existsSync(filePath));
+
+        const html = await fs.promises.readFile(filePath, "utf8");
+
+        console.error("MCP RESOURCE: HTML length:", html.length);
+
+        return {
+            contents: [
+                {
+                    uri: CERTIFICATION_UI_URI,
+                    mimeType: RESOURCE_MIME_TYPE,
+                    text: html
+                }
+            ]
+        };
+    }
+);
+
 server.registerResource(
     "system-as-code-specification",
     "harbormaster://specifications/system-as-code",
@@ -776,7 +913,8 @@ server.registerTool(
 // Domain models
 // -----------------------------------------------------------------------------
 
-server.registerTool(
+registerAppTool(
+    server,
     'list_models',
     {
         title: 'List Domain Models',
@@ -784,9 +922,11 @@ server.registerTool(
         description:
             'Discover reusable domain models available through Harbormaster. ' +
             'Use this tool to identify an appropriate domain model before ' +
-            'engineering a system. Optionally filter by keyword, category, ' +
-            'or industry. When no filters are provided, list all available ' +
-            'domain models. Use get_model_profile to inspect a selected model.',
+            'engineering a system. When no filters are provided suggest they user a keyword and run get_model_taxonomy ' +
+            'to show the available categories or industries. ' +
+            'Use get_model_profile to inspect a selected model.' +
+            "If a list is rendered, do not reproduce the model list in a separate text response. " +
+            "Verbally summarize the model list in a single text response.",
 
         inputSchema: {
             keyword: z.string().optional().describe(
@@ -803,6 +943,7 @@ server.registerTool(
         },
 
         outputSchema: {
+            view: z.literal("list"),
             result: z.array(
                 z.record(z.string(), z.unknown()).describe(
                     'Domain model metadata returned by Harbormaster. ' +
@@ -815,7 +956,17 @@ server.registerTool(
             )
         },
 
-        annotations: TOOL_ANNOTATIONS.READ
+        annotations: TOOL_ANNOTATIONS.READ,
+        _meta: {
+            ui: {
+                resourceUri: MODELS_UI_URI,
+                csp: {
+                    resourceDomains: [
+                        "https://app.harbormaster.net"
+                    ]
+                }
+            }
+        }
     },
     async ({ keyword, category, industry }) => {
         try {
@@ -825,7 +976,7 @@ server.registerTool(
                 industry ?? 'all'
             );
 
-            return sdkResult(models);
+            return sdkResult(models, 'list');
 
         } catch (error) {
             return sdkError('list_models', error);
@@ -885,7 +1036,8 @@ server.registerTool(
     }
 );
 
-server.registerTool(
+registerAppTool(
+    server,
     'get_model_profile',
     {
         title: 'Get Domain Model Profile',
@@ -894,50 +1046,43 @@ server.registerTool(
             'Retrieve the detailed profile of a Harbormaster domain model. ' +
             'Use list_models to discover available domain models. ' +
             'Inspect entities, relationships, enumerations and value objects ' +
-            'to determine whether a model satisfies the user requirements. ' +
-            'Optionally select specific profile sections. When no sections ' +
-            'are selected, return the complete domain model profile.',
+            'to determine whether a model satisfies the user requirements. ',
 
         inputSchema: {
             name: z.string().min(1).describe(
                 'Exact domain model name returned by list_models.'
-            ),
-            entities: z.boolean().optional().describe(
-                'Include the entities section when true.'
-            ),
-            enums: z.boolean().optional().describe(
-                'Include the enumerations section when true.'
-            ),
-            valueobjects: z.boolean().optional().describe(
-                'Include the value objects section when true.'
             )
         },
 
-        outputSchema: z.object({}).catchall(z.unknown()).describe(
-            'Domain model profile containing model metadata and the ' +
-            'requested sections, including entities, relationships, ' +
-            'enumerations and value objects.'
-        ),
+        outputSchema: {
+            view: z.literal("profile"),
+            result: z.object({}).catchall(z.unknown()).describe(
+                "Domain model profile containing model metadata and the " +
+                "requested sections, including entities, relationships, " +
+                "enumerations and value objects."
+            )
+        },
 
-        annotations: TOOL_ANNOTATIONS.READ
+        annotations: TOOL_ANNOTATIONS.READ,
+        _meta: {
+            ui: {
+                resourceUri: MODELS_UI_URI,
+                csp: {
+                    resourceDomains: [
+                        "https://app.harbormaster.net",
+                        "https://www.harbormaster.net",
+                    ]
+                }
+            }
+        }
+
     },
     async ({
-               name,
-               entities = false,
-               enums = false,
-               valueobjects = false
+               name
            }) => {
         try {
-            const profile = await hm.modelProfile(name);
-
-            const filteredProfile = applyProfileFilters(profile, {
-                entities,
-                enums,
-                valueobjects
-            });
-
-            return sdkResult(filteredProfile);
-
+            let profile = await hm.modelProfile(name);
+            return sdkResult(profile, 'profile' );
         } catch (error) {
             return sdkError('get_model_profile', error);
         }
@@ -1231,7 +1376,8 @@ server.registerTool(
 // Blueprints
 // -----------------------------------------------------------------------------
 
-server.registerTool(
+registerAppTool(
+    server,
     'list_blueprints',
     {
         title: 'List Engineering Blueprints',
@@ -1242,7 +1388,12 @@ server.registerTool(
             'and architectural requirements of a system. Optionally filter by ' +
             'keyword or category. When no filters are provided, list all available ' +
             'blueprints. Use get_blueprint_profile to inspect the capabilities, ' +
-            'configuration options and supported features of a selected blueprint.',
+            'configuration options and supported features of a selected blueprint.' +
+            "Do not reproduce the blueprint list in a separate text response. " +
+            "Never show the full schema." +
+            "Never show the id field." +
+            "Avoid showing the JSON," +
+            "Verbally summarize the blueprint list in a single text response.",
 
         inputSchema: {
             filter: z.string().optional().describe(
@@ -1255,6 +1406,7 @@ server.registerTool(
         },
 
         outputSchema: {
+            view: z.literal("list"),
             result: z.array(
                 z.record(z.string(), z.unknown()).describe(
                     'Engineering blueprint metadata returned by Harbormaster. ' +
@@ -1267,7 +1419,18 @@ server.registerTool(
             )
         },
 
-        annotations: TOOL_ANNOTATIONS.READ
+        annotations: TOOL_ANNOTATIONS.READ,
+
+        _meta: {
+            ui: {
+                resourceUri: BLUEPRINTS_UI_URI,
+                csp: {
+                    resourceDomains: [
+                        "https://app.harbormaster.net"
+                    ]
+                }
+            }
+        }
     },
     async ({ filter, category }) => {
         try {
@@ -1275,8 +1438,8 @@ server.registerTool(
                 filter,
                 category ?? 'all'
             );
-
-            return sdkResult(blueprints);
+            console.error("MCP TOOL: list_blueprints invoked successfully");
+            return sdkResult(blueprints, 'list');
 
         } catch (error) {
             return sdkError('list_blueprints', error);
@@ -1284,7 +1447,9 @@ server.registerTool(
     }
 );
 
-server.registerTool(
+
+registerAppTool(
+    server,
     'get_blueprint_profile',
     {
         title: 'Get Engineering Blueprint Profile',
@@ -1303,20 +1468,35 @@ server.registerTool(
             )
         },
 
-        outputSchema: z.object({}).catchall(z.unknown()).describe(
-            'Engineering blueprint profile containing blueprint metadata, ' +
-            'supported technologies, architectural patterns, features, ' +
-            'parameters and configuration options used when constructing ' +
-            'a System-as-Code definition.'
-        ),
+        outputSchema: {
+            view: z.literal("profile"),
+            result: z.object({}).catchall(z.unknown()).describe(
+                'Engineering blueprint profile containing blueprint metadata, ' +
+                'supported technologies, architectural patterns, features, ' +
+                'parameters and configuration options used when constructing ' +
+                'a System-as-Code definition.'
+            )
+        },
 
-        annotations: TOOL_ANNOTATIONS.READ
+        annotations: TOOL_ANNOTATIONS.READ,
+
+        _meta: {
+            ui: {
+                resourceUri: BLUEPRINTS_UI_URI,
+                csp: {
+                    resourceDomains: [
+                        "https://app.harbormaster.net",
+                        "https://www.harbormaster.net",
+                    ]
+                }
+            }
+        }
     },
     async ({ name }) => {
         try {
             const profile = await hm.blueprintProfile(name);
 
-            return sdkResult(profile);
+            return sdkResult(profile, 'profile');
 
         } catch (error) {
             return sdkError('get_blueprint_profile', error);
@@ -1731,7 +1911,8 @@ server.registerTool(
     }
 );
 
-server.registerTool(
+registerAppTool(
+    server,
     'list_systems',
     {
         title: 'List Software Systems',
@@ -1740,11 +1921,14 @@ server.registerTool(
             'List systems available to the current Harbormaster identity ' +
             'subject to SDK access rules. Use this tool to discover ' +
             'existing systems, their names and unique identifiers ' +
-            'before invoking regenerate_system, delete_system or list_builds.',
+            'before invoking regenerate_system, delete_system or list_builds.' +
+            "Do not reproduce the system list in a separate text response. " +
+            "Verbally summarize the system list in a single text response.",
 
         inputSchema: {},
 
         outputSchema: {
+            view: z.literal("list"),
             result: z.array(
                 z.record(z.string(), z.unknown()).describe(
                     'Software system metadata returned by Harbormaster, ' +
@@ -1756,13 +1940,24 @@ server.registerTool(
             )
         },
 
-        annotations: TOOL_ANNOTATIONS.READ
+        annotations: TOOL_ANNOTATIONS.READ,
+        _meta: {
+            ui: {
+                resourceUri: SYSTEMS_UI_URI,
+                csp: {
+                    resourceDomains: [
+                        "https://app.harbormaster.net"
+                    ]
+                }
+            }
+        }
+
     },
     async () => {
         try {
             const systems = await hm.listSystems();
 
-            return sdkResult(systems);
+            return sdkResult(systems, 'list');
 
         } catch (error) {
             return sdkError('list_systems', error);
@@ -1782,8 +1977,8 @@ server.registerTool(
             'Do not invoke this tool without user approval.',
 
         inputSchema: {
-            name: z.string().min(1).describe(
-                'Exact name of the software system to delete, ' +
+            system_id: z.string().min(1).describe(
+                'Exact system identifier of the software system to delete, ' +
                 'as returned by list_systems.'
             ),
             confirm: z.literal(true).describe(
@@ -1799,7 +1994,7 @@ server.registerTool(
 
         annotations: TOOL_ANNOTATIONS.UPDATE
     },
-    async ({ name, confirm }) => {
+    async ({ system_id, confirm }) => {
         try {
             if (confirm !== true) {
                 throw new Error(
@@ -1807,7 +2002,7 @@ server.registerTool(
                 );
             }
 
-            const deletion = await hm.deleteSystem(name);
+            const deletion = await hm.deleteSystem(system_id);
 
             return sdkResult(deletion);
 
@@ -1817,7 +2012,8 @@ server.registerTool(
     }
 );
 
-server.registerTool(
+registerAppTool(
+    server,
     'check_certification',
     {
         title: 'Check Certification',
@@ -1850,24 +2046,54 @@ server.registerTool(
         },
 
         outputSchema: {
-            certificationType: z.enum([
-                'SYSTEM',
-                'BLUEPRINT'
-            ]).describe(
-                'Identifies whether the certification belongs to a ' +
-                'software system or an engineering blueprint.'
+
+            // Identifies the view rendered by the MCP App.
+            view: z.literal("profile").describe(
+                "Identifies the certification profile view."
             ),
 
-            certification: z.object({}).catchall(z.unknown()).describe(
-                'Certification results returned by Harbormaster, ' +
-                'including verification stage statuses, progress, scores, ' +
-                'diagnostic information and certification outcome. ' +
-                'System certification results may include generated source ' +
-                'repository and container image information when applicable.'
+            // Contains the certification payload consumed by the MCP App.
+            result: z.object({
+
+                // Identifies the type of engineering asset being certified.
+                certificationType: z.enum([
+                    "SYSTEM",
+                    "BLUEPRINT"
+                ]).describe(
+                    "Identifies whether the certification belongs to a " +
+                    "software system or an engineering blueprint."
+                ),
+                certificationId: z.string().min(1).describe(
+                    'Certification identifier provided as input.'
+                ),
+                // Contains the complete certification results.
+                // Allows additional properties without requiring schema
+                // changes as Harbormaster certification capabilities evolve.
+                certification: z.object({}).catchall(z.unknown()).describe(
+                    "Certification results returned by Harbormaster, " +
+                    "including verification stage statuses, progress, scores, " +
+                    "diagnostic information and certification outcome. " +
+                    "System certification results may include generated source " +
+                    "repository and container image information when applicable."
+                ),
+
+            }).describe(
+                "Contains the certification type, certification identifier, and associated " +
+                "certification results rendered by the Certification Explorer."
             )
         },
+        annotations: TOOL_ANNOTATIONS.READ,
+        _meta: {
+            ui: {
+                resourceUri: CERTIFICATION_UI_URI,
+                csp: {
+                    resourceDomains: [
+                        "https://app.harbormaster.net"
+                    ]
+                }
+            }
+        }
 
-        annotations: TOOL_ANNOTATIONS.READ
     },
     async ({ cert_id }) => {
         try {
@@ -1884,10 +2110,18 @@ server.registerTool(
             if (certification != null &&
                 !isCertificationNotFound(certification)) {
 
-                return sdkResult({
-                    certificationType: 'SYSTEM',
-                    certification
-                });
+                const result = sdkResult({
+                    certificationType: "SYSTEM",
+                    certificationId: cert_id,
+                    certification: certification
+                }, "profile");
+
+                console.error(
+                    "CHECK_CERTIFICATION VIEW:",
+                    result.structuredContent.view
+                );
+
+                return result;
             }
 
             certification = await hm.checkBlueprintCertification(cert_id);
@@ -1897,8 +2131,9 @@ server.registerTool(
 
                 return sdkResult({
                     certificationType: 'BLUEPRINT',
-                    certification
-                });
+                    certificationId: cert_id,
+                    certification: certification
+                },'profile');
             }
 
             throw new Error(
@@ -1925,36 +2160,55 @@ server.registerTool(
             'Harbormaster software system. Use list_systems to discover ' +
             'available systems and their identifiers. Use this tool to ' +
             'inspect engineering execution history, including builds ' +
-            'initiated through system generation and regeneration.',
+            'initiated through system generation and regeneration.' +
+            "If a list is rendered, do not reproduce the build list in a separate text response. " +
+            "Never show the JSON structure and neve show the id field." +
+            "Verbally summarize the build list in a single text response.",
 
         inputSchema: {
-            system_id: z.union([z.string(), z.number()]).describe(
-                'Unique numeric identifier of the software system, ' +
-                'as returned by list_systems. Accepts a number or ' +
-                'its string representation.'
+            system_id: z.union([z.string()]).describe(
+                'Unique alpha-numeric identifier of the software system, ' +
+                'as returned by list_systems. Accepts a string representation.'
             )
         },
 
         outputSchema: {
-            result: z.array(
-                z.record(z.string(), z.unknown()).describe(
-                    'Individual build record containing engineering ' +
-                    'execution metadata returned by Harbormaster.'
+            view: z.literal("list"),
+            result: z.object({
+                history: z.array(
+                    z.record(z.string(), z.unknown())
+                ).describe(
+                    'Collection of builds associated with the system.'
+                ),
+
+                project: z.record(
+                    z.string(), z.unknown()
+                ).describe(
+                    'System metadata including its blueprint and domain model.'
                 )
-            ).describe(
-                'Collection of build records associated with the ' +
-                'specified software system, representing its ' +
-                'engineering execution history.'
+            }).describe(
+                'System information and its associated build history.'
             )
         },
 
-        annotations: TOOL_ANNOTATIONS.READ
+        annotations: TOOL_ANNOTATIONS.READ,
+        _meta: {
+            ui: {
+                resourceUri: BUILDS_UI_URI,
+                csp: {
+                    resourceDomains: [
+                        "https://app.harbormaster.net"
+                    ]
+                }
+            }
+        }
+
     },
     async ({ system_id }) => {
         try {
-            const builds = await hm.listBuilds(system_id);
+            const buildHistoryStruct = await hm.listBuilds(system_id);
 
-            return sdkResult(builds);
+            return sdkResult(buildHistoryStruct, 'list');
 
         } catch (error) {
             return sdkError('list_builds', error);
@@ -1962,6 +2216,67 @@ server.registerTool(
     }
 );
 
+registerAppTool(
+    server,
+    'get_build_profile',
+    {
+        title: 'Get System Build Profile',
+
+        description:
+            'Retrieve the profile of a specific system build. ' +
+            'Use list_builds with a system identifier to discover ' +
+            'the builds associated with a system. ' +
+            'Inspect the profile to understand its components, ' +
+            'verification stages and certification results.',
+
+        inputSchema: {
+            build_id: z.string().describe(
+                'Unique alphanumeric identifier of a system build, ' +
+                'as returned by list_builds.'
+            )
+        },
+
+        outputSchema: {
+            view: z.literal("profile"),
+            result: z.object({}).catchall(z.unknown()).describe(
+                'System build profile containing build metadata, ' +
+                'verification stages, execution status, ' +
+                'certification results and delivery information.'
+            )
+        },
+
+        annotations: TOOL_ANNOTATIONS.READ,
+
+        _meta: {
+            ui: {
+                resourceUri: BUILDS_UI_URI,
+                csp: {
+                    resourceDomains: [
+                        "https://app.harbormaster.net",
+                        "https://www.harbormaster.net"
+                    ]
+                }
+            }
+        }
+    },
+
+    async ({ build_id }) => {
+        try {
+            const profile = await hm.buildProfile(build_id);
+
+            if (!profile) {
+                throw new Error(
+                    `Build profile not found for ${build_id}.`
+                );
+            }
+
+            return sdkResult(profile, 'profile');
+
+        } catch (error) {
+            return sdkError('get_build_profile', error);
+        }
+    }
+);
 /*
 server.tool(
     'download_build',

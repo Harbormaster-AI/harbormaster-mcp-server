@@ -56,7 +56,7 @@ test('Discover all 29 active tools and schemas', async () => {
         'list_system_as_code_examples get_system_as_code_example use_system_as_code_example list_models get_model_taxonomy ' +
         'get_model_profile upload_model download_model validate_model delete_model list_blueprints ' +
         'get_blueprint_profile generate_system regenerate_system list_systems delete_system check_certification ' +
-        'list_builds upload_blueprint download_blueprint validate_blueprint get_support_information'
+        'list_builds upload_blueprint download_blueprint validate_blueprint get_support_information get_build_profile'
     ).split(' ');
 
     const { tools } = await mcp.client.listTools();

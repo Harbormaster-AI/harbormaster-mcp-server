@@ -57,8 +57,11 @@
     "prepublishOnly": "npm run verify"
   },
   "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
     "@modelcontextprotocol/sdk": "^1.17.0",
     "@system-as-code/sdk": "1.0.29",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
