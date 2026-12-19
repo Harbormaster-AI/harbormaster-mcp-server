@@ -9,14 +9,14 @@ test('Blueprint list', async () => {
     const result = await mcp.json('list_blueprints');
     assert.ok(Array.isArray(result) && result.length > 0);
     for (const b of result) {
-        assert.ok(b.id, 'Blueprint identifier missing');
-        assert.ok(b.name, 'Blueprint name missing');
+        assert.ok(b.identity.id, 'Blueprint identifier missing');
+        assert.ok(b.identity.name, 'Blueprint name missing');
     }
 });
 test('Blueprint list - Filtered', async () => {
     const result = await mcp.json('list_blueprints', { filter: 'ASP.NET' });
     assert.ok(Array.isArray(result) && result.length > 0);
-    for (const b of result) assert.match(b.name + ' ' + b.id, /ASP\.NET/i);
+    for (const b of result) assert.match(b.identity.name + ' ' + b.id, /ASP\.NET/i);
 });
 test('Blueprint profile - Existent', async () => {
     const result = await mcp.json('get_blueprint_profile', { name: 'ASP.NET-10' });
