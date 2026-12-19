@@ -3,7 +3,7 @@
     "harbormaster": {
       "command": "harbormaster-mcp-server",
       "env": {
-        "PLATFORM_URL": "https://mcp.harbormaster.net"
+        "PLATFORM_URL": "https://platform.harbormaster.net"
       }
     }
   }

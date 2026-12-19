@@ -75,69 +75,97 @@ and System-as-Code example first, then monitor certification progress.
 List my systems and show the build history for a selected system.
 ```
 
-## MCP tools
+## MCP Tools
 
-The server exposes 25 active tools. Tool annotations describe read-only behavior, destructive operations, idempotency and external interactions to compatible MCP clients.
+The Harbormaster MCP Server exposes 27 tools for discovering engineering knowledge, authoring domain models, engineering software systems and inspecting verification and certification results.
 
 ### Authentication and connectivity
 
 | Tool | Purpose |
 | --- | --- |
-| `login` | Initiate GitHub device authentication. |
-| `check_login` | Check or complete pending authentication. |
-| `logout` | Clear local authentication credentials. |
-| `verify_authentication` | Verify the current session against the platform. |
-| `get_identity` | Retrieve current identity and authentication state. |
-| `ping` | Test MCP server connectivity. |
+| `login` | Initiate GitHub device authentication. Authentication continues automatically in the background. |
+| `logout` | Clear local authentication credentials and cancel pending authentication. |
+| `get_identity` | Retrieve current identity, authentication state and platform endpoint. |
+| `ping` | Test MCP server connectivity without requiring authentication. |
+
+### Support and diagnostics
+
+| Tool | Purpose |
+| --- | --- |
+| `get_support_information` | Retrieve community resources, documentation, technical support contact information and installed MCP Server and SDK versions. |
 
 ### System-as-Code examples
 
 | Tool | Purpose |
 | --- | --- |
-| `list_system_as_code_examples` | Discover bundled blueprint-specific examples. |
-| `get_system_as_code_example` | Retrieve an example's YAML content. |
-| `use_system_as_code_example` | Copy an example into the local workspace. |
+| `list_system_as_code_examples` | Discover bundled blueprint-specific System-as-Code examples. |
+| `get_system_as_code_example` | Retrieve the complete YAML content of a selected example. |
+| `use_system_as_code_example` | Copy an example into the local MCP workspace for modification or system generation. |
 
 ### Domain models
 
 | Tool | Purpose |
 | --- | --- |
-| `list_models` | Discover models by keyword, category or industry. |
-| `list_model_industries` | List model industries. |
-| `list_model_categories` | List model categories. |
-| `get_model_profile` | Inspect a model, optionally filtering its sections. |
-| `validate_model` | Validate a local YAML model against platform rules. |
-| `upload_model` | Upload a new or modified model. |
-| `download_model` | Retrieve model YAML and optionally save it locally. |
-| `delete_model` | Permanently delete a model with confirmation. |
+| `list_models` | Discover reusable domain models by keyword, category or industry. |
+| `get_model_taxonomy` | Retrieve supported domain model industries and categories. |
+| `get_model_profile` | Inspect a domain model, including its entities, relationships, enumerations and value objects. |
+| `validate_model` | Validate a local domain model YAML file against platform rules without saving it to the platform. |
+| `upload_model` | Upload a new or modified domain model. |
+| `download_model` | Retrieve the complete domain model YAML and optionally save it to the local MCP workspace. |
+| `delete_model` | Permanently delete a domain model with explicit user confirmation. |
 
 ### Engineering blueprints
 
-| Tool | Purpose |
-| --- | --- |
-| `list_blueprints` | Discover engineering blueprints. |
-| `get_blueprint_profile` | Inspect blueprint capabilities and configuration. |
+| Tool | Purpose | Edition |
+| --- | --- | --- |
+| `list_blueprints` | Discover engineering blueprints by keyword or category. | All |
+| `get_blueprint_profile` | Inspect blueprint technologies, architectural patterns, features, parameters and configuration options. | All |
+| `validate_blueprint` | Validate an engineering blueprint using its Git repository clone URL without publishing it. | Enterprise |
+| `upload_blueprint` | Validate and publish an engineering blueprint from a Git repository and initiate asynchronous verification. | Enterprise |
+| `download_blueprint` | Download an engineering blueprint as a ZIP archive for inspection, customization or further development. | Enterprise |
 
 ### System generation and lifecycle
 
 | Tool | Purpose |
 | --- | --- |
-| `generate_system` | Generate a system from System-as-Code YAML and initiate asynchronous certification. |
-| `regenerate_system` | Initiate a new build for an existing system. |
-| `list_systems` | List systems accessible to the current identity. |
-| `delete_system` | Delete a system with confirmation. |
-| `check_system_certification` | Retrieve certification progress and results. |
-| `list_builds` | Retrieve system build history. |
+| `generate_system` | Engineer a software system from a System-as-Code YAML definition and initiate asynchronous certification. |
+| `regenerate_system` | Initiate a new engineering and verification cycle for an existing software system. |
+| `list_systems` | Discover software systems accessible to the current authenticated identity. |
+| `delete_system` | Permanently delete a software system with explicit user confirmation. |
 
-## MCP resources
+### Builds and certification
 
-The server exposes authoring specifications as MCP resources:
+| Tool | Purpose |
+| --- | --- |
+| `list_builds` | Retrieve the engineering execution and build history associated with an existing software system. |
+| `get_build_profile` | Inspect a specific build, including execution status, verification stages, certification results and delivery information. |
+| `check_certification` | Retrieve verification progress and certification results for a software system or engineering blueprint. Automatically determines the certification type. |
+
+## MCP Resources
+
+The Harbormaster MCP Server exposes authoring specifications and interactive MCP application resources.
+
+### Authoring specifications
+
+These resources provide authoritative guidance for constructing valid Harbormaster YAML definitions.
 
 | Resource URI | Purpose |
 | --- | --- |
-| `harbormaster://specifications/system-as-code` | System-as-Code YAML syntax and authoring rules. |
-| `harbormaster://specifications/domain-model` | Domain model YAML syntax and authoring rules. |
+| `harbormaster://specifications/system-as-code` | System-as-Code YAML structure, syntax and authoring rules. |
+| `harbormaster://specifications/domain-model` | Domain model YAML structure, syntax and authoring rules. |
 
+AI assistants should consult the appropriate specification before authoring or modifying a System-as-Code or domain model definition.
+
+
+## Platform Editions
+
+The Harbormaster MCP Server supports both Community and Enterprise installations using the same MCP tool interface.
+
+Enterprise-specific capabilities include engineering blueprint validation, publication and download, as well as Docker image publishing.
+
+Availability is determined by the connected Harbormaster platform instance and the authenticated user's permissions.
+
+Use `get_identity` to inspect the current authentication state and connected platform environment.
 AI clients should consult these specifications and the selected blueprint profile before constructing or modifying engineering definitions.
 
 ## Verification and delivery

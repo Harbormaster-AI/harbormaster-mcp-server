@@ -417,7 +417,7 @@ server.registerTool(
             'Only invoke when explicitly requested by the user. ' +
             'Present the returned GitHub URL and user code to the user. ' +
             'Authentication continues automatically in the background. ' +
-            'Use verify_authentication to determine whether the user ' +
+            'Use get_identity to determine whether the user ' +
             'has successfully authenticated. ' +
             'Do not repeatedly invoke login while authorization is pending.',
 
@@ -509,7 +509,7 @@ server.registerTool(
                 message:
                     'Visit the GitHub URL and enter the user code. ' +
                     'Authentication continues automatically. ' +
-                    'Use verify_authentication to confirm authentication.'
+                    'Use get_identity to confirm authentication.'
             });
 
         } catch (error) {
@@ -851,7 +851,6 @@ server.registerTool(
             'authentication status and platform endpoint. ' +
             'Use this tool to identify the current user and understand their ' +
             'operating environment. ' +
-            'Use verify_authentication instead when only checking session validity. ' +
             'Use login when authentication needs to be established. ' +
             'Does not initiate authentication or modify user information.',
 
@@ -933,11 +932,11 @@ registerAppTool(
                 'Search keyword used to discover relevant domain models.'
             ),
             category: z.string().optional().describe(
-                'Domain model category. Use list_model_categories to discover ' +
+                'Domain model category. Use get_model_taxonomy to discover ' +
                 'valid values. Defaults to all categories.'
             ),
             industry: z.string().optional().describe(
-                'Domain model industry. Use list_model_industries to discover ' +
+                'Domain model industry. Use get_model_taxonomy to discover ' +
                 'valid values. Defaults to all industries.'
             )
         },
