@@ -309,8 +309,10 @@ request new capabilities and contribute reusable engineering knowledge.
 
 =======================================
 
+Glama Backlink
+https://glama.ai/mcp/servers/Harbormaster-AI/harbormaster-mcp-server
+
 [![Harbormaster MCP Server MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/Harbormaster-AI/harbormaster-mcp-server/badges/card.svg)](https://glama.ai/mcp/servers/Harbormaster-AI/harbormaster-mcp-server)
 
-[![Harbormaster MCP Server MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/Harbormaster-AI/harbormaster-mcp-server/badges/score.svg)](https://glama.ai/mcp/servers/Harbormaster-AI/harbormaster-mcp-server)
 
 [[![TDQS](https://tdqs.dev/reports/wxepcqwwy9/badge.svg)](https://tdqs.dev/reports/wxepcqwwy9)]([![TDQS](https://tdqs.dev/reports/y6aie68h1g/badge.svg)](https://tdqs.dev/reports/y6aie68h1g))
