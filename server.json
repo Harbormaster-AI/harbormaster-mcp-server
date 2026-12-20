@@ -12,23 +12,19 @@
   "packages": [
     {
       "registryType": "npm",
-      "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@system-as-code/mcp-server",
       "version": "0.2.12",
-      "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
-      },
-      "environmentVariables": [
-        {
-          "name": "PLATFORM_URL",
-          "description": "Harbormaster platform endpoint",
-          "isRequired": false,
-          "format": "string",
-          "isSecret": false,
-          "default": "https://platform.harbormaster.net"
-        }
-      ]
+      }
+    },
+    {
+      "registryType": "mcpb",
+      "identifier": ".https://github.com/Harbormaster-AI/harbormaster-mcp-server/releases/download/latest/harbormaster-mcp-server.mcpb",
+      "fileSha256": "GENERATED_SHA256_HASH",
+      "transport": {
+        "type": "stdio"
+      }
     }
   ]
 }

@@ -90,12 +90,14 @@ No Harbormaster API key is required in the MCP server configuration.
 
 Claude Desktop users may alternatively install Harbormaster using the downloadable MCP bundle (`.mcpb`), as described in the following section.
 
+https://github.com/Harbormaster-AI/harbormaster-mcp-server/releases/latest/download/harbormaster.mcpb
+
 ## Install in Claude Desktop
 
 The Harbormaster MCP server is distributed as a self-contained MCP Bundle (`.mcpb`). No separate npm installation is required for this distribution.
 
 1. Obtain `harbormaster-mcp-server.mcpb` listed above.
-2. Open the bundle with Claude Desktop and approve installation. Alternatively, use the desktop extension installation controls in Claude Desktop settings.
+2. Open the bundle with Claude Desktop and approve the installation. Alternatively, use the desktop extension installation controls in Claude Desktop settings.
 3. Start a conversation with Claude and ask to log in to Harbormaster.
 4. Follow the GitHub device authorization instructions returned by the server.
 
