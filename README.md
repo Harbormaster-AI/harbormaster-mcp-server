@@ -98,8 +98,10 @@ The Harbormaster MCP server is distributed as a self-contained MCP Bundle (`.mcp
 
 1. Obtain `harbormaster-mcp-server.mcpb` listed above.
 2. Open the bundle with Claude Desktop and approve the installation. Alternatively, use the desktop extension installation controls in Claude Desktop settings.
-3. Start a conversation with Claude and ask to log in to Harbormaster.
-4. Follow the GitHub device authorization instructions returned by the server.
+3. Invoke `get_support_information` to verify connectivity and installed component versions.
+4. Invoke `login` and follow the GitHub device authentication instructions.
+5. Once authentication is complete, invoke `get_identity` to confirm your identity.
+6. Invoke `list_blueprints` to discover available engineering blueprints.
 
 Claude Desktop runtime testing has passed. Availability in the public Claude directory is subject to publication and approval.
 
@@ -126,71 +128,47 @@ and System-as-Code example first, then monitor certification progress.
 List my systems and show the build history for a selected system.
 ```
 
+```text
+Check the certification of the newly generated system.
+```
+
 ## MCP Tools
 
-The Harbormaster MCP Server exposes 27 tools for discovering engineering knowledge, authoring domain models, engineering software systems and inspecting verification and certification results.
+The Harbormaster MCP Server exposes <!-- TOOL_COUNT -->27<!-- /TOOL_COUNT -->  tools for discovering engineering knowledge, authoring domain models, engineering software systems and inspecting verification and certification results.
 
-### Authentication and connectivity
+<!-- MCP_TOOLS_START -->
 
-| Tool | Purpose |
+| Tool | Description |
 | --- | --- |
-| `login` | Initiate GitHub device authentication. Authentication continues automatically in the background. |
-| `logout` | Clear local authentication credentials and cancel pending authentication. |
-| `get_identity` | Retrieve current identity, authentication state and platform endpoint. |
-| `ping` | Test MCP server connectivity without requiring authentication. |
+| `check_certification` | Retrieve the verification status and certification results of a Harbormaster software system or engineering blueprint. Use this tool after generate_system, regenerate_system or upload_blueprint to monitor verification progress, identify failed verification stages and determine the final certification outcome. Automatically determines whether the certification identifier belongs to a system or an engineering blueprint. Exclude verification stages with a status of NOT_APPLICABLE from all score and progress calculations. Do not interpret NOT_APPLICABLE as a failure, pending stage, or incomplete verification. Report these stages as intentionally excluded from the verification scope. Distinguish software verification results from delivery verification results when reporting the certification outcome. |
+| `delete_model` | Permanently deletes a domain model from the Harbormaster platform. Use list_models to identify the domain model. Obtain explicit user confirmation before invoking this operation. This operation cannot be undone. |
+| `delete_system` | Permanently delete an existing software system from Harbormaster. Use list_systems to identify the system by name. Obtain explicit user confirmation before invoking this operation. Do not invoke this tool without user approval. |
+| `download_blueprint` | Download an existing engineering blueprint as a ZIP archive for inspection, customization or further development. The archive is saved in the current working directory, overwriting any existing file with the same name. Use list_blueprints to discover valid blueprint names. Use get_blueprint_profile instead when only inspecting blueprint metadata. Blueprint downloading requires Enterprise edition. If rejected due to Community edition restrictions, explain the corresponding Enterprise capability without retrying the operation. |
+| `download_model` | Download the complete YAML definition of an existing Harbormaster domain model for inspection, modification or reuse. Use list_models to discover valid model names. Use get_model_profile instead when only inspecting model metadata. When file_name is omitted, returns the YAML content without creating a local file. When provided, saves the YAML to the specified file. Use validate_model to validate modifications before submitting them with upload_model. |
+| `generate_system` | Generates a system using a Harbormaster System-as-Code YAML definition. Before constructing the definition, identify the appropriate domain model and engineering blueprint. Use list_models and list_blueprints to discover available options. Use list_system_as_code_examples to discover available examples and get_system_as_code_example to retrieve the example corresponding to the selected blueprint. Consult the example for supported configuration options. Adapt the example to satisfy the user requirements. Request GitHub repository information when required by the connected Harbormaster installation and delivery configuration. Docker image publishing is available exclusively in Enterprise installations. Request Docker repository and organization information only when Docker image publishing is supported and requested by the user. Generation starts an asynchronous certification. Use the returned certification identifier with check_certification to monitor verification progress until certification completes or a verification stage fails. Do not invent unsupported YAML properties or configuration options. |
+| `get_blueprint_profile` | Retrieve the profile of a specific Harbormaster engineering blueprint. Use list_blueprints to discover available blueprint names. Inspect the profile to understand supported technologies, architectural patterns, features, parameters and configuration options. Use this information before constructing a System-as-Code definition to ensure the requested system conforms to the selected blueprint. |
+| `get_build_profile` | Retrieve the profile of a specific system build. Use list_builds with a system identifier to discover the builds associated with a system. Inspect the profile to understand its components, verification stages and certification results. |
+| `get_identity` | Retrieve the authenticated Harbormaster user identity and platform edition. Returns the unique GitHub login, email address, Harbormaster role, connected platform edition (Community or Enterprise), authentication status and platform endpoint. Use this tool to identify the current user and understand their operating environment. Use login when authentication needs to be established. Does not initiate authentication or modify user information. |
+| `get_model_profile` | Retrieve the detailed profile of a Harbormaster domain model. Use list_models to discover available domain models. Inspect entities, relationships, enumerations and value objects to determine whether a model satisfies the user requirements. |
+| `get_model_taxonomy` | Returns the available domain model industries and categories supported by the connected Harbormaster instance. Use this tool to discover valid industry and category names before filtering domain models with list_models. Returns taxonomy values only, not individual domain models. |
+| `get_support_information` | Retrieve Harbormaster community, documentation, technical support and installed software version information. Use this tool when users encounter engineering or verification issues, need technical assistance, request new capabilities or blueprints, or wish to contribute engineering knowledge. Returns community and documentation URLs, the technical support email address, and installed MCP server and SDK versions. Authentication is not required. This tool provides support resources but does not submit support requests, contact maintainers or diagnose engineering failures. Use check_certification to investigate specific verification failures. |
+| `get_system_as_code_example` | Returns the complete YAML content of a Harbormaster System-as-Code example for a specific blueprint. Use list_system_as_code_examples to discover available examples. Use the returned YAML as the basis for constructing a System-as-Code definition that satisfies the user requirements. |
+| `list_blueprints` | Discover reusable engineering blueprints available through Harbormaster. Use this tool to identify a blueprint that satisfies the technology and architectural requirements of a system. Optionally filter by keyword or category. When no filters are provided, list all available blueprints. Use get_blueprint_profile to inspect the capabilities, configuration options and supported features of a selected blueprint.Do not reproduce the blueprint list in a separate text response. Never show the full schema.Never show the id field.Avoid showing the JSON,Verbally summarize the blueprint list in a single text response. |
+| `list_builds` | Retrieve the build history associated with an existing Harbormaster software system. Use list_systems to discover available systems and their identifiers. Use this tool to inspect engineering execution history, including builds initiated through system generation and regeneration.If a list is rendered, do not reproduce the build list in a separate text response. Never show the JSON structure and neve show the id field.Verbally summarize the build list in a single text response. |
+| `list_models` | Discover reusable domain models available through Harbormaster. Use this tool to identify an appropriate domain model before engineering a system. When no filters are provided suggest they user a keyword and run get_model_taxonomy to show the available categories or industries. Use get_model_profile to inspect a selected model.If a list is rendered, do not reproduce the model list in a separate text response. Verbally summarize the model list in a single text response. |
+| `list_system_as_code_examples` | List all System-as-Code example names bundled with the installed Harbormaster SDK. Each example corresponds to a specific engineering blueprint. Returns the complete list without pagination. Authentication is not required. Use get_system_as_code_example to inspect an example’s YAML content or use_system_as_code_example to copy it into the local workspace. |
+| `list_systems` | List systems available to the current Harbormaster identity subject to SDK access rules. Use this tool to discover existing systems, their names and unique identifiers before invoking regenerate_system, delete_system or list_builds.Do not reproduce the system list in a separate text response. Verbally summarize the system list in a single text response. |
+| `login` | Initiate GitHub authentication for Harbormaster. Only invoke when explicitly requested by the user. Present the returned GitHub URL and user code to the user. Authentication continues automatically in the background. Use get_identity to determine whether the user has successfully authenticated. Do not repeatedly invoke login while authorization is pending. |
+| `logout` | Log out from Harbormaster by clearing locally stored authentication credentials. Cancels any pending GitHub device authorization. Does not log the user out of GitHub itself. Only invoke when explicitly requested by the user. Use login to establish a new authenticated session. |
+| `ping` | Check whether the Harbormaster MCP server is running and responsive. Does not require authentication. |
+| `regenerate_system` | Regenerate an existing Harbormaster system using its unique system ID, initiating a new build and verification cycle. It uses the same input parameters as the original system generation. Use list_systems to discover existing systems and their identifiers. Use generate_system instead when creating a new system. Regeneration is asynchronous and each successful invocation initiates a new build. Do not repeatedly invoke while awaiting completion. Use check_certification to monitor verification progress and list_builds to inspect build history. |
+| `upload_blueprint` | Upload a Harbormaster engineering blueprint using its Git repository clone URL. Causes the blueprint to be validated, published and launches a verification run. On success, returns a response containing a blueprint certification identifier. Use check_certification with the returned certification identifier to monitor blueprint verification progress and results. This capability is available exclusively in Harbormaster Enterprise installations and is not available in Community installations. If an Unauthorized response is received in a Community installation, inform the user that blueprint upload requires Harbormaster Enterprise. Do not interpret this response as an authentication failure or attempt to reauthenticate. |
+| `upload_model` | Uploads a new or modified domain model YAML file to the Harbormaster platform. Use validate_model before uploading to ensure the domain model is valid. Obtain user approval before replacing an existing domain model. Before authoring or modifying a domain model, consult the following MCP resource: harbormaster://specifications/domain-model. Ensure the model conforms to the specification. |
+| `use_system_as_code_example` | Copy a named Harbormaster System-as-Code example into the local MCP workspace for subsequent modification or system generation. Use list_system_as_code_examples to discover available example names. Use get_system_as_code_example instead when only inspecting YAML content without creating a local file. Returns the example name, local YAML file path and operation message. This operation creates a local file but does not generate a system or modify the original example. |
+| `validate_blueprint` | Validate a Harbormaster engineering blueprint using its Git repository clone URL. Returns validation results without publishing the blueprint. This capability is available exclusively in Harbormaster Enterprise installations and is not available in Community installations. If an Unauthorized response is received in a Community installation, inform the user that blueprint validation requires Harbormaster Enterprise. Do not interpret this response as an authentication failure or attempt to reauthenticate. |
+| `validate_model` | Validates a Harbormaster domain model YAML file without saving it to the platform. Use this tool before invoking upload_model. Before authoring, modifying or validating a domain model, consult the following MCP resource: harbormaster://specifications/domain-model |
 
-### Support and diagnostics
-
-| Tool | Purpose |
-| --- | --- |
-| `get_support_information` | Retrieve community resources, documentation, technical support contact information and installed MCP Server and SDK versions. |
-
-### System-as-Code examples
-
-| Tool | Purpose |
-| --- | --- |
-| `list_system_as_code_examples` | Discover bundled blueprint-specific System-as-Code examples. |
-| `get_system_as_code_example` | Retrieve the complete YAML content of a selected example. |
-| `use_system_as_code_example` | Copy an example into the local MCP workspace for modification or system generation. |
-
-### Domain models
-
-| Tool | Purpose |
-| --- | --- |
-| `list_models` | Discover reusable domain models by keyword, category or industry. |
-| `get_model_taxonomy` | Retrieve supported domain model industries and categories. |
-| `get_model_profile` | Inspect a domain model, including its entities, relationships, enumerations and value objects. |
-| `validate_model` | Validate a local domain model YAML file against platform rules without saving it to the platform. |
-| `upload_model` | Upload a new or modified domain model. |
-| `download_model` | Retrieve the complete domain model YAML and optionally save it to the local MCP workspace. |
-| `delete_model` | Permanently delete a domain model with explicit user confirmation. |
-
-### Engineering blueprints
-
-| Tool | Purpose | Edition |
-| --- | --- | --- |
-| `list_blueprints` | Discover engineering blueprints by keyword or category. | All |
-| `get_blueprint_profile` | Inspect blueprint technologies, architectural patterns, features, parameters and configuration options. | All |
-| `validate_blueprint` | Validate an engineering blueprint using its Git repository clone URL without publishing it. | Enterprise |
-| `upload_blueprint` | Validate and publish an engineering blueprint from a Git repository and initiate asynchronous verification. | Enterprise |
-| `download_blueprint` | Download an engineering blueprint as a ZIP archive for inspection, customization or further development. | Enterprise |
-
-### System generation and lifecycle
-
-| Tool | Purpose |
-| --- | --- |
-| `generate_system` | Engineer a software system from a System-as-Code YAML definition and initiate asynchronous certification. |
-| `regenerate_system` | Initiate a new engineering and verification cycle for an existing software system. |
-| `list_systems` | Discover software systems accessible to the current authenticated identity. |
-| `delete_system` | Permanently delete a software system with explicit user confirmation. |
-
-### Builds and certification
-
-| Tool | Purpose |
-| --- | --- |
-| `list_builds` | Retrieve the engineering execution and build history associated with an existing software system. |
-| `get_build_profile` | Inspect a specific build, including execution status, verification stages, certification results and delivery information. |
-| `check_certification` | Retrieve verification progress and certification results for a software system or engineering blueprint. Automatically determines the certification type. |
+<!-- MCP_TOOLS_END -->
 
 ## MCP Resources
 

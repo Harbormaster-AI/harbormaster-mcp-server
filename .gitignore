@@ -5,3 +5,4 @@ node_modules/
 .harbor*
 tdqs-score.md
 releases/*.mcpb
+scripts/update-readme.js

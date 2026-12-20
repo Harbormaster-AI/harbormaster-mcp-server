@@ -54,7 +54,8 @@
     "bundle:validate": "mcpb validate manifest.json",
     "bundle:pack": "mcpb pack",
     "bundle": "npm run verify && npm run bundle:validate && npm run bundle:pack",
-    "prepublishOnly": "npm run verify"
+    "prepublishOnly": "npm run verify",
+    "update-readme": "node scripts/update-readme.js"
   },
   "dependencies": {
     "@modelcontextprotocol/ext-apps": "^2.0.4",
