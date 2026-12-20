@@ -21,7 +21,7 @@
     {
       "registryType": "mcpb",
       "identifier": ".https://github.com/Harbormaster-AI/harbormaster-mcp-server/releases/download/latest/harbormaster-mcp-server.mcpb",
-      "fileSha256": "GENERATED_SHA256_HASH",
+      "fileSha256": "b23a65f0fdc1cab9d1c34a172b1eb510ddc0459a346b627c40b1ccceb010f586",
       "transport": {
         "type": "stdio"
       }
