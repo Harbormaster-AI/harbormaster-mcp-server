@@ -4,3 +4,4 @@ node_modules/
 *.log
 .harbor*
 tdqs-score.md
+releases/*.mcpb

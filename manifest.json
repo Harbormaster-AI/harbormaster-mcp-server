@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "harbormaster",
   "display_name": "Harbormaster",
-  "version": "0.2.0",
+  "version": "0.2.11",
   "description": "Design, generate and verify complete software systems using engineering blueprints, domain models and System-as-Code.",
   "author": {
     "name": "Harbormaster",
