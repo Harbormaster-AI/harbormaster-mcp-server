@@ -40,15 +40,64 @@ flowchart TD
 
 Use `list_blueprints` to discover the current catalog and `get_blueprint_profile` to inspect a blueprint's capabilities and configuration.
 
+## Installation via npm
+
+The Harbormaster MCP Server is distributed as a public npm package:
+
+[@system-as-code/mcp-server](https://www.npmjs.com/package/@system-as-code/mcp-server)
+
+### Prerequisites
+
+- Node.js 22 or later
+- npm and npx
+- An MCP-compatible AI development environment
+- A GitHub account for Harbormaster authentication
+
+### Standard MCP Configuration
+
+Add the following configuration to your MCP-compatible client:
+
+```json
+{
+    "mcpServers": {
+        "harbormaster": {
+            "command": "npx",
+            "args": [
+                "-y",
+                "@system-as-code/mcp-server@latest"
+            ]
+        }
+    }
+}
+```
+
+The server is downloaded and launched automatically using npx. No global npm installation, repository cloning, manual SDK installation, or absolute filesystem paths are required.
+
+### Installation in Cline
+
+1. Open Cline in Visual Studio Code.
+2. Open the MCP Servers configuration.
+3. Add the Harbormaster server using the configuration above.
+4. Save the configuration and establish the server connection.
+5. Invoke `get_support_information` to verify connectivity and installed component versions.
+6. Invoke `login` and follow the GitHub device authentication instructions.
+7. Once authentication is complete, invoke `get_identity` to confirm your identity.
+8. Invoke `list_blueprints` to discover available engineering blueprints.
+
+No Harbormaster API key is required in the MCP server configuration.
+
+### Claude Desktop
+
+Claude Desktop users may alternatively install Harbormaster using the downloadable MCP bundle (`.mcpb`), as described in the following section.
+
 ## Install in Claude Desktop
 
 The Harbormaster MCP server is distributed as a self-contained MCP Bundle (`.mcpb`). No separate npm installation is required for this distribution.
 
 1. Obtain `harbormaster-mcp-server.mcpb` listed above.
 2. Open the bundle with Claude Desktop and approve installation. Alternatively, use the desktop extension installation controls in Claude Desktop settings.
-3. Configure optional Docker Hub credentials if needed for container delivery.
-4. Start a conversation with Claude and ask to log in to Harbormaster.
-5. Follow the GitHub device authorization instructions returned by the server.
+3. Start a conversation with Claude and ask to log in to Harbormaster.
+4. Follow the GitHub device authorization instructions returned by the server.
 
 Claude Desktop runtime testing has passed. Availability in the public Claude directory is subject to publication and approval.
 
@@ -228,7 +277,6 @@ The exact configuration format depends on the client. npm publication of the MCP
 ## Security and privacy
 
 - Authentication uses GitHub device authorization. Never share device codes or access tokens with untrusted parties.
-- Keep Docker and Git provider credentials out of source control, examples and logs. Prefer protected client configuration and least-privilege credentials.
 - Review the data and files selected for upload, validation or generation before invoking tools that communicate with the platform.
 - Model replacement and deletion require careful review; destructive operations should be explicitly approved by the user.
 - MCP annotations are advisory metadata, not an authorization boundary. Platform access controls and tool-side safeguards remain necessary.
